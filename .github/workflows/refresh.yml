@@ -1,0 +1,39 @@
+name: Refresh data
+
+on:
+  schedule:
+    # Weekdays after the 8:30 AM Eastern BLS releases, twice in case the first run is early.
+    - cron: "17 14 * * 1-5"
+    - cron: "17 20 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: jobs-dashboard
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - run: python -m refresh.national
+      - run: python -m unittest
+      - name: Save new data
+        run: |
+          git add data
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Refresh data"
+            git push
+          fi

@@ -83,6 +83,11 @@ def count_section(title, note, series, key, is_change=False):
              (view * 1000).to_frame(title), "localized")
 
 
+def buttons(label, options, default, **options_for_streamlit):
+    """A row of buttons where one is always selected. Lists too long for buttons use st.selectbox instead."""
+    return st.pills(label, options, default=default, required=True, **options_for_streamlit)
+
+
 # ---------- Filters that apply to the whole page ----------
 with st.sidebar:
     st.header("Filters", anchor=False)
@@ -92,13 +97,13 @@ with st.sidebar:
     areas = sorted(table["area"].unique())
     area_name = st.selectbox("Area", areas) if len(areas) > 1 else areas[0]
     if table.loc[table["area"] == area_name, "adjusted"].nunique() > 1:
-        adjusted = st.radio(
-            "Seasonal adjustment", ["Seasonally adjusted", "Not seasonally adjusted"],
+        adjusted = st.toggle(
+            "Seasonally adjusted", value=True,
             help="Adjusted figures remove patterns that repeat every year, such as holiday hiring, so months can "
-                 "be compared with each other. Unadjusted figures are the actual counts.") == "Seasonally adjusted"
+                 "be compared with each other. Switch this off to see the actual counts.")
     else:
         adjusted = bool(table.loc[table["area"] == area_name, "adjusted"].iloc[0])
-    chosen = st.radio("Time range", list(RANGES), index=1)
+    chosen = buttons("Time range", list(RANGES), "Last 5 years")
     latest = table["month"].max()
     if chosen == "Custom":
         months = list(pd.date_range(FIRST, latest, freq="MS"))
@@ -116,7 +121,17 @@ area = data.Area(table, area_name, adjusted)
 
 
 # ---------- Header and key figures ----------
-st.html("<style>.stMainBlockContainer{padding:4.5rem 2rem 3rem} @media(max-width:640px){.stMainBlockContainer{padding:4.5rem 1rem 2rem}}</style>")
+st.html(f"<style>[data-testid=stButtonGroup] button{{background:#FFFFFF;color:{TEXT}}} "
+        f"[data-testid=stButtonGroup] button[data-selected=true]{{background:{BRAND}!important;border-color:{BRAND}!important;color:{TEXT}!important}} "
+        "[data-testid=stButtonGroup] button:disabled{opacity:.45}</style>")
+st.html("<style>.stMainBlockContainer{padding:4.5rem 2rem 3rem} @media(max-width:640px){.stMainBlockContainer{padding:4.5rem 1rem 2rem} "
+        ".st-key-key_figures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem} "
+        ".st-key-key_figures>*{width:100%!important;min-width:0} "
+        ".st-key-key_figures>:last-child:nth-child(odd){grid-column:1/-1} "
+        ".st-key-key_figures :is([data-testid=stElementContainer],[data-testid=stMetric],[data-testid=stMetric]>div){height:100%;box-sizing:border-box} "
+        ".st-key-key_figures [data-testid=stMetricDelta]{border-radius:8px} "
+        ".st-key-key_figures :is([data-testid=stMetricLabel],[data-testid=stMetricDelta],[data-testid=stMetricLabel] *,[data-testid=stMetricDelta] *)"
+        "{white-space:normal;overflow:visible;height:auto}}</style>")
 st.html(f"""<div style="background:{BRAND};color:{TEXT};border-radius:12px;padding:20px 24px">
 <h1 style="margin:0;padding:0;font-size:2rem;line-height:1.2;color:{TEXT}">US jobs dashboard</h1>
 <p style="margin:6px 0 0;font-size:1rem">{area_name}. Jobs, unemployment, prices and pay from the Bureau of Labor Statistics.</p></div>""")
@@ -150,7 +165,7 @@ if area.has("pay"):
     pay_growth = data.percent_change(pay, 12)["Total"].rename("Hourly pay")
     key_figure("Pay growth", pay_growth, percent, lambda now, old: f"{percent(old)} a year earlier")
 
-with st.container(horizontal=True):
+with st.container(horizontal=True, key="key_figures"):
     for label, value, note in figures:
         st.metric(label, value, note, delta_color="off", delta_arrow="off", border=True, width=184)
 
@@ -159,12 +174,12 @@ with st.container(horizontal=True):
 if area.has("jobs"):
     st.header("Jobs", anchor=False)
     groups = area.groups("jobs")
-    left, right = st.columns(2)
     choices = {name: "Total" for name in area.get("jobs", "Total").columns}
     if "Sector" in groups:
         choices |= {name: "Sector" for name in area.get("jobs", "Sector").columns}
-    industry = left.selectbox("Industry", list(choices))
-    view = right.radio("Show", ["Monthly change", "12-month change", "Total jobs"], horizontal=True)
+    with st.container(horizontal=True, gap="medium"):
+        industry = st.selectbox("Industry", list(choices), width=320)
+        view = buttons("Show", ["Monthly change", "12-month change", "Total jobs"], "Monthly change")
     jobs = area.get("jobs", choices[industry])
     series = jobs[industry]
     if view == "Total jobs":
@@ -177,12 +192,12 @@ if area.has("jobs"):
     details = [g for g in ("Detailed industry", "Sector") if g in groups]
     if details:
         st.header("Top 10 industries", anchor=False)
-        a, b, c = st.columns(3)
-        ranking = a.selectbox("Rank by", list(data.RANKINGS))
         spans = {"1 month": 1, "12 months": 12, "5 years": 60}
-        span_name = b.selectbox("Change over", list(spans), index=1, disabled=ranking == "Largest employers")
-        detail = c.radio("Industry detail", details, horizontal=True,
-                         format_func={"Detailed industry": "Detailed", "Sector": "Major sectors"}.get)
+        ranking = buttons("Rank by", list(data.RANKINGS), "Most jobs added")
+        with st.container(horizontal=True, gap="medium"):
+            span_name = buttons("Change over", list(spans), "12 months", disabled=ranking == "Largest employers")
+            detail = buttons("Industry detail", details, details[0],
+                             format_func={"Detailed industry": "Detailed", "Sector": "Major sectors"}.get)
         jobs = area.get("jobs", detail)
         month, values = data.top10(jobs, ranking, spans[span_name], end)
         with st.container(border=True):
@@ -204,15 +219,14 @@ if area.has("unemployment_rate"):
     st.header("Unemployment", anchor=False)
     groups = area.groups("unemployment_rate")
     order = [g for g in ("Everyone", "Sex", "Age", "Race or ethnicity", "Education (age 25+)") if g in groups]
-    left, right = st.columns(2)
-    group = left.selectbox("Break down by", order) if len(order) > 1 else order[0]
+    group = buttons("Break down by", order, order[0]) if len(order) > 1 else order[0]
     rates = area.get("unemployment_rate", group)
     items = list(table.loc[(table["measure"] == "unemployment_rate") & (table["group"] == group), "item"].unique())
     if group.startswith("Education"):
         items = ["No diploma", "High school", "Some college", "Bachelor's or higher"]
     colors = dict(zip(items, SERIES))
     if len(items) > 1:
-        picked = right.multiselect("Groups", items, default=items)
+        picked = st.pills("Groups to show", items, selection_mode="multi", default=items, key=f"groups {group}")
         items = [i for i in items if i in picked] or items
     rate_section("Unemployment rate", f"Share of people working or looking for work who have no job. {kind(rates)}.",
                  rates[items], colors, "unemployment")

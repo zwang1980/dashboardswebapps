@@ -65,22 +65,22 @@ class App(unittest.TestCase):
         return next(w for w in getattr(app, kind) if w.label == label)
 
     def try_every_option(self, *filters):
-        for adjusted in ("Seasonally adjusted", "Not seasonally adjusted"):
+        for adjusted in (True, False):
             for kind, label in filters:
                 app = self.run_app()
-                self.widget(app, "radio", "Seasonal adjustment").set_value(adjusted).run()
+                self.widget(app, "toggle", "Seasonally adjusted").set_value(adjusted).run()
                 for option in OPTIONS.get(label) or self.widget(app, kind, label).options:
                     self.widget(app, kind, label).set_value(option).run()
-                    self.assertFalse(app.exception, f"{label}: {option}, {adjusted}")
+                    self.assertFalse(app.exception, f"{label}: {option}, adjusted={adjusted}")
 
     def test_page_and_unemployment_filters(self):
-        self.try_every_option(("radio", "Time range"), ("selectbox", "Break down by"))
+        self.try_every_option(("button_group", "Time range"), ("button_group", "Break down by"))
 
     def test_jobs_filters(self):
-        self.try_every_option(("radio", "Show"), ("selectbox", "Industry"))
+        self.try_every_option(("button_group", "Show"), ("selectbox", "Industry"))
 
     def test_top10_filters(self):
-        self.try_every_option(("selectbox", "Rank by"), ("selectbox", "Change over"), ("radio", "Industry detail"))
+        self.try_every_option(("button_group", "Rank by"), ("button_group", "Change over"), ("button_group", "Industry detail"))
 
     def test_county_style_level_shows_only_what_it_has(self):
         """A level with several areas, unadjusted rates only, and no prices or industries."""
@@ -93,7 +93,8 @@ class App(unittest.TestCase):
             app = self.run_app()
             st.cache_data.clear()
         self.assertEqual(self.widget(app, "selectbox", "Area").options, ["Adams County", "Brown County"])
-        self.assertEqual([r.label for r in app.radio], ["Time range"])
+        self.assertEqual([b.label for b in app.button_group], ["Time range"])
+        self.assertEqual(len(app.toggle), 0)
         self.assertEqual({h.value for h in app.header}, {"Filters", "Unemployment"})
 
 

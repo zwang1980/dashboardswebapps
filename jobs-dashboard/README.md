@@ -38,6 +38,6 @@ If a download looks wrong, the refresh stops with an error and the last good dat
 3. Add `python -m refresh.state` to `refresh.yml`.
 
 The app then offers a Level filter and an Area filter. Sections with no data for that level are left out, and the
-seasonal adjustment filter is hidden when an area has only one kind of figure.
+seasonal adjustment toggle is hidden when an area has only one kind of figure.
 
 Everything in a public repository is public. Keep paid data and passwords out of it.

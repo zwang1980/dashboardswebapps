@@ -236,7 +236,7 @@ if area.has("unemployment_rate"):
 # ---------- Prices and pay ----------
 if area.has("cpi"):
     st.header("Prices and pay", anchor=False)
-    colors = {"All prices": SERIES[0], "Without food and energy": SERIES[1], "Hourly pay": SERIES[4]}
+    colors = {"All prices": SERIES[0], "Without food and energy": SERIES[1], "Hourly pay": SERIES[1]}
     left, right = st.columns(2)
     with left:
         rate_section("Inflation", "Change in consumer prices from a year earlier. Always unadjusted, as BLS reports it.",

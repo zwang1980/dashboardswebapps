@@ -175,6 +175,9 @@ class App(unittest.TestCase):
     def test_every_county_filter(self):
         self.every_filter("County")
 
+    def test_opens_on_the_last_two_years(self):
+        self.assertEqual(self.widget(self.run_app("State"), "button_group", "Time Range").value, "Last 2 years")
+
     def test_every_metro_area(self):
         app = self.run_app("MSA")
         self.assertEqual(len(self.widget(app, "selectbox", "Metro Area").options), 10)

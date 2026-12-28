@@ -170,7 +170,7 @@ with st.sidebar:
         area_name = st.selectbox({"MSA": "Metro Area", "County": "County or City"}[level], areas,
                                  index=areas.index(data.largest(table)), key=f"area {level}")
         adjusted = False
-    chosen = buttons("Time Range", list(RANGES), "Last 5 years")
+    chosen = buttons("Time Range", list(RANGES), "Last 2 years")
     latest = table["month"].max()
     if chosen == "Custom":
         months = list(pd.date_range(FIRST, latest, freq="MS"))

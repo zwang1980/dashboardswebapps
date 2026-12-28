@@ -35,7 +35,7 @@ def _date_axis(index):
     span = dict(range=[index[0] - pd.Timedelta(pad), index[-1] + pd.Timedelta(pad)])
     years = (index[-1] - index[0]).days / 365
     if years <= 2.5:
-        return dict(**span, tickformat="%b<br>%Y", nticks=8)
+        return dict(**span, tickformat="%b<br>%Y", nticks=6)
     return dict(**span, tickformat="%Y", dtick=f"M{12 * max(1, math.ceil(years / 8))}", tick0="2000-01-01")
 
 

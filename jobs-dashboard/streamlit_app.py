@@ -5,9 +5,10 @@ import pandas as pd
 import streamlit as st
 
 from dashboard import charts, data
-from dashboard.theme import BRAND, ON_BRAND, SERIES, TEXT, TEXT_2, TITLE_FONT
+from dashboard.theme import BRAND, ON_BRAND, SERIES, TEXT, TEXT_2, TITLE_FONT, TITLE_FONT_CSS
 
-st.set_page_config(page_title="Labor Market Tracker", page_icon=":material/bar_chart:", layout="wide")
+st.set_page_config(page_title="Labor Market Tracker", page_icon=":material/bar_chart:", layout="wide",
+                   initial_sidebar_state=320)  # menu width in pixels, so the title fits on one line
 
 FIRST = pd.Timestamp("2007-01-01")
 RANGES = {"Last 2 years": 24, "Last 5 years": 60, "Last 10 years": 120, "Since 2007": None, "Custom": None}
@@ -156,18 +157,19 @@ st.html("<style>.stMainBlockContainer{padding:4.5rem 2rem 3rem} @media(max-width
         # The comparison button lines up with the month beside it, or sits just below it on phones
         ".st-key-figures_header{row-gap:0} .st-key-figures_header [data-testid=stButtonGroup]{position:relative;top:8px} "
         "@media(max-width:640px){.st-key-figures_header{row-gap:10px} .st-key-figures_header [data-testid=stButtonGroup]{top:0}} "
-        # Key figures: four across, or two across where the page is narrower than 720px
+        # Key figures: four across, or two across where the page is narrower than 700px
         ".st-key-key_figures{display:grid;gap:12px;"
-        "grid-template-columns:repeat(auto-fill,minmax(clamp(25% - 9px,(720px - 100%)*999,50% - 6px),1fr))} "
+        "grid-template-columns:repeat(auto-fill,minmax(clamp(25% - 9px,(700px - 100%)*999,50% - 6px),1fr))} "
         ".st-key-key_figures>*{width:100%!important;min-width:0} "
         ".st-key-key_figures :is([data-testid=stElementContainer],[data-testid=stMetric],[data-testid=stMetric]>div){height:100%;box-sizing:border-box} "
         ".st-key-key_figures [data-testid=stMetricDelta]{border-radius:8px} "
         ".st-key-key_figures :is([data-testid=stMetricLabel],[data-testid=stMetricDelta],[data-testid=stMetricLabel] *,[data-testid=stMetricDelta] *)"
         "{white-space:normal;overflow:visible;height:auto}</style>")
 # The title sits above the filters. Where the left menu is closed, as on phones, the page shows it instead.
-title = (f'<div style="white-space:nowrap;overflow:hidden">'
-         f'<h1 style="margin:0;padding:0;font-size:1.375rem;line-height:1.2;color:{BRAND};font-family:{TITLE_FONT}">Labor Market Tracker</h1>'
+title = (f'<div style="white-space:nowrap">'
+         f'<h1 style="margin:0;padding:0;font-size:1.5rem;font-weight:700;letter-spacing:-.02em;line-height:1.2;color:{TEXT};font-family:{TITLE_FONT}">Labor Market Tracker</h1>'
          f'<p style="margin:4px 0 0;font-size:.875rem;color:{TEXT_2};overflow:hidden;text-overflow:ellipsis">{area_name} jobs, prices and pay</p></div>')
+st.html(f"<style>{TITLE_FONT_CSS}</style>")
 menu_title.html(title)
 with st.container(key="page_title"):
     st.html(title)

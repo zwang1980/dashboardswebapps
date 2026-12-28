@@ -1,9 +1,13 @@
 """Refresh data/national.parquet. Run from the project folder:  python -m refresh.national
 
+Add --if-new to look at four series first and stop unless one of them has a new month. GitHub does this every
+few minutes on release mornings. The full run, once each weekday, also picks up revisions to earlier months.
+
 Each row of SERIES is (measure, group, item, adjusted series ID, unadjusted series ID).
 A new level (states, metro areas, counties) gets its own script like this one that writes
 the same columns; see README.md.
 """
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -137,8 +141,39 @@ def check(table):
                 raise ValueError(f"{group} jobs (adjusted={adjusted}) add up to {last[group]}, total is {last['Total']}")
 
 
-def main():
+# One series from each BLS release: the household and employer halves of the jobs report, prices and job openings.
+FIRST_LOOK = {"unemployment_rate": "UNRATENSA", "jobs": "PAYNSA", "cpi": "CPIAUCNS", "openings": "JTUJOL"}
+
+
+def latest_months(table):
+    return table.dropna(subset="value").groupby("measure")["month"].max()
+
+
+def new_measures(table, data):
+    """The measures that have a newer month in this download than in the saved table."""
+    saved = latest_months(table)
+    newest = {m: pd.Timestamp(max(month for month, value in data[i].items() if value is not None)) for m, i in FIRST_LOOK.items()}
+    return [m for m, month in newest.items() if month > saved[m]]
+
+
+def still_arriving(table):
+    """FRED fills in a release over a few minutes. Until it is done, some series of a measure end a month early."""
+    last = table.dropna(subset="value").groupby(["measure", "group", "item", "adjusted"])["month"].max()
+    return sorted(m for m, months in last.groupby("measure") if months.nunique() > 1)
+
+
+def main(if_new=False):
+    if if_new and OUT.exists():
+        new = new_measures(pd.read_parquet(OUT), fetch(FIRST_LOOK.values()))
+        if not new:
+            print("No new month yet.")
+            return
+        print("New month for: " + ", ".join(new))
     table = build(fetch(i for row in series_list() for i in row[3:] if i))
+    waiting = still_arriving(table)
+    if waiting and if_new:
+        print("Still arriving, so the next run will try again: " + ", ".join(waiting))
+        return
     check(table)
     if OUT.exists() and pd.read_parquet(OUT).equals(table):
         print("No new data.")
@@ -149,4 +184,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(if_new="--if-new" in sys.argv[1:])

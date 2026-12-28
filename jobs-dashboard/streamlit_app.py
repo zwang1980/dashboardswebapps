@@ -1,8 +1,17 @@
 """Labor Market Tracker. Run with:  streamlit run streamlit_app.py"""
 import re
+import sys
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
+
+# After an update is published, Streamlit can run this new file with the old dashboard modules still in memory.
+# Forget them when their files have changed, so the imports below always match this file.
+newest_change = max(f.stat().st_mtime_ns for f in (Path(__file__).parent / "dashboard").glob("*.py"))
+if getattr(sys.modules.get("dashboard"), "LOADED", None) != newest_change:
+    for name in [m for m in list(sys.modules) if m.split(".")[0] == "dashboard"]:
+        sys.modules.pop(name, None)
 
 from dashboard import charts, data
 from dashboard.theme import BRAND, ON_BRAND, SERIES, TEXT, TEXT_2, TITLE_FONT, TITLE_FONT_CSS

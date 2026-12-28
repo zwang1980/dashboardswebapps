@@ -174,7 +174,7 @@ with st.sidebar:
     latest = table["month"].max()
     if chosen == "Custom":
         months = list(pd.date_range(FIRST, latest, freq="MS"))
-        start, end = st.select_slider("Months", months, value=(months[-60], months[-1]), format_func=lambda m: f"{m:%b %Y}")
+        start, end = st.select_slider("Months", months, value=(months[-24], months[-1]), format_func=lambda m: f"{m:%b %Y}")
         if (end - start).days < 180:
             start = max(FIRST, end - pd.DateOffset(months=6))
             end = max(end, start + pd.DateOffset(months=6))

@@ -3,6 +3,7 @@ import unittest
 from unittest import mock
 
 import pandas as pd
+from streamlit.proto.Metric_pb2 import Metric
 from streamlit.testing.v1 import AppTest
 
 from dashboard import charts, data
@@ -95,6 +96,29 @@ class App(unittest.TestCase):
         self.assertEqual(self.widget(app, "selectbox", "Area").options, ["Adams County", "Brown County"])
         self.assertEqual([b.label for b in app.button_group], ["Time Range"])
         self.assertEqual({h.value for h in app.header}, {"Filters", "Unemployment"})
+
+    def test_key_figures_are_green_for_good_news_and_red_for_bad(self):
+        def page(unemployment, jobs):
+            """The first value is a year before the last one."""
+            table = pd.concat([rows("Test Area", "unemployment_rate", "Everyone", "Everyone", True, unemployment),
+                               rows("Test Area", "jobs", "Total", "All industries", True, jobs)])
+            import streamlit as st
+            st.cache_data.clear()
+            with mock.patch.object(data, "available_levels", lambda: ["National"]), \
+                    mock.patch.object(data, "load", lambda level: table):
+                app = self.run_app()
+            st.cache_data.clear()
+            return [(m.proto.color, m.proto.direction) for m in app.metric]
+
+        green, red, gray = Metric.GREEN, Metric.RED, Metric.GRAY
+        up, down, none = Metric.UP, Metric.DOWN, Metric.NONE
+        flat = [100.0] * 12
+        self.assertEqual(page([5.0] * 12 + [4.0], flat + [101.0])[0], (green, down))
+        self.assertEqual(page([4.0] * 12 + [5.0], flat + [101.0])[0], (red, up))
+        self.assertEqual(page([4.0] * 13, flat + [101.0])[0], (gray, none))
+        self.assertEqual(page([4.0] * 13, flat + [101.0])[1], (green, up))
+        self.assertEqual(page([4.0] * 13, flat + [99.0])[1], (red, down))
+        self.assertEqual(page([4.0] * 13, flat + [100.0])[1], (gray, none))
 
 
 if __name__ == "__main__":

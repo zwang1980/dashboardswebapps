@@ -164,35 +164,49 @@ st.html(f"""<div style="background:{BRAND};color:{ON_BRAND};border-radius:12px;p
 figures = []
 
 
-def key_figure(label, series, text, change_text):
+def key_figure(label, series, text, up_is_good):
+    """A figure compared with a year ago: green for good news, red for bad news, gray for no change as shown."""
     series = series.loc[:end]
     month, value = data.last_value(series)
     if month is None:
         return
     before = series.get(month - pd.DateOffset(months=12))
-    note = "No figure a year earlier" if before is None or pd.isna(before) else change_text(value, before)
-    figures.append((f"{label}, {month:%b %Y}", text(value), note))
+    if before is None or pd.isna(before):
+        note, direction = "No figure a year ago", 0
+    else:
+        note = f"Was {text(before)} a year ago"
+        direction = 0 if text(value) == text(before) else 1 if value > before else -1
+    add_figure(label, month, text(value), note, direction, up_is_good)
+
+
+def add_figure(label, month, value, note, direction, up_is_good):
+    color = "gray" if direction == 0 else "green" if (direction > 0) == up_is_good else "red"
+    arrow = {1: "up", -1: "down", 0: "off"}[direction]
+    figures.append((f"{label}, {month:%b %Y}", value, note, color, arrow))
 
 
 if area.has("unemployment_rate", "Everyone"):
-    key_figure("Unemployment", area.get("unemployment_rate", "Everyone")["Everyone"], percent,
-               lambda now, old: f"{percent(old)} a year earlier")
+    key_figure("Unemployment", area.get("unemployment_rate", "Everyone")["Everyone"], percent, up_is_good=False)
 if area.has("jobs", "Total"):
-    total = area.get("jobs", "Total").iloc[:, 0]
-    key_figure("Change in Jobs", data.change(total, 1), signed, lambda now, old: f"{signed(old)} a year earlier")
+    # This figure is already a change, so its color shows whether jobs grew or fell that month.
+    month, change = data.last_value(data.change(area.get("jobs", "Total").iloc[:, 0], 1).loc[:end])
+    if month is not None:
+        direction = int(change > 0) - int(change < 0)
+        note = {1: "More jobs than", -1: "Fewer jobs than", 0: "Same as"}[direction]
+        add_figure("Change in Jobs", month, signed(change), f"{note} {month - pd.DateOffset(months=1):%b}", direction, True)
 if area.has("openings"):
-    key_figure("Job Openings", area.get("openings", "Total")["Total"], lambda v: people(v).replace(" million", "M"), lambda now, old: f"{people(old)} a year earlier")
+    key_figure("Job Openings", area.get("openings", "Total")["Total"], lambda v: people(v).replace(" million", "M"), up_is_good=True)
 if area.has("cpi"):
     inflation = data.percent_change(area.get("cpi", "Total"), 12)
-    key_figure("Inflation", inflation["All prices"], percent, lambda now, old: f"{percent(old)} a year earlier")
+    key_figure("Inflation", inflation["All prices"], percent, up_is_good=False)
 if area.has("pay"):
     pay = area.get("pay", "Total")
     pay_growth = data.percent_change(pay, 12)["Total"].rename("Hourly pay")
-    key_figure("Pay Growth", pay_growth, percent, lambda now, old: f"{percent(old)} a year earlier")
+    key_figure("Pay Growth", pay_growth, percent, up_is_good=True)
 
 with st.container(horizontal=True, key="key_figures"):
-    for label, value, note in figures:
-        st.metric(label, value, note, delta_color="off", delta_arrow="off", border=True, width=184)
+    for label, value, note, color, arrow in figures:
+        st.metric(label, value, note, delta_color=color, delta_arrow=arrow, border=True, width=184)
 
 
 # ---------- Jobs ----------

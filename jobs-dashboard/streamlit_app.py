@@ -182,6 +182,19 @@ st.html("<style>.stMainBlockContainer{padding:4.5rem 2rem 3rem} @media(max-width
         ".st-key-key_figures [data-testid=stMetricDelta]{border-radius:8px} "
         ".st-key-key_figures :is([data-testid=stMetricLabel],[data-testid=stMetricDelta],[data-testid=stMetricLabel] *,[data-testid=stMetricDelta] *)"
         "{white-space:normal;overflow:visible;height:auto}</style>")
+# Dropdowns look like a selected filter button, and the choice in the open list is filled the same way.
+# The list is wider than the button so long names fit.
+BOX, OPTIONS = "[data-testid=stSelectbox] [role=group]", "[data-testid=stSelectboxVirtualDropdown]"
+st.html(f"<style>{BOX}{{height:32px!important;min-height:32px!important;border-radius:5px!important;"
+        f"background:{BRAND}!important;border-color:{BRAND}!important}} "
+        f"{BOX}>*{{height:30px!important}} "
+        f"{BOX} :is(input,button,svg){{color:{ON_BRAND}!important;-webkit-text-fill-color:{ON_BRAND};caret-color:{ON_BRAND}}} "
+        f"{BOX} input{{padding-left:12px!important;padding-right:0!important;text-overflow:ellipsis}} "
+        f"{BOX}:has(input:focus-visible){{outline:2px solid {BRAND};outline-offset:2px}} "
+        f"[class*=st-key-filters_] {BOX}{{width:168px}} "
+        f"{OPTIONS}{{border-radius:5px!important;min-width:264px!important}} {OPTIONS} [data-item-hl]{{border-radius:5px!important}} "
+        f"{OPTIONS} [aria-selected=true] [data-item-hl]{{background:{BRAND}!important}} "
+        f"{OPTIONS} [aria-selected=true] [data-item-hl],{OPTIONS} [aria-selected=true] [data-item-hl] *{{color:{ON_BRAND}!important}}</style>")
 # The title sits above the filters. Where the left menu is closed, as on phones, the page shows it instead.
 title = (f'<div style="white-space:nowrap">'
          f'<h1 style="margin:0;padding:0;font-size:1.5rem;font-weight:700;letter-spacing:-.02em;line-height:1.2;color:{TEXT};font-family:{TITLE_FONT}">Labor Market Tracker</h1>'

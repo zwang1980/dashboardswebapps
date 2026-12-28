@@ -1,0 +1,37 @@
+name: Refresh Washington data
+
+on:
+  push:
+    branches: [washington]
+    paths: [.github/workflows/refresh-washington.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+      - name: See which series BLS publishes
+        env:
+          BLS_API_KEY: ${{ secrets.BLS_API_KEY }}
+        run: |
+          cat > look.py <<'P'
+          import json, os, urllib.request
+          ids = []
+          for st in ("11", "24", "51", "54"):
+              for area in ("47900", "47764", "23224", "11694", "00000"):
+                  for ind, t in (("00000000", "01"), ("05000000", "02"), ("15000000", "01"), ("60540000", "01"), ("65620000", "01"), ("70720000", "01"), ("90910000", "01"), ("20000000", "01"), ("41000000", "01"), ("43000000","01")):
+                      ids.append(f"SMU{st}{area}{ind}{t}")
+          for x in ("LAUMT1147900000000", "LASMT1147900000000", "LAUDV1147764000000", "LASDV1147764000000", "LAUDV2423224000000", "LASDV2423224000000", "LAUDV5111694000000", "LASDV5111694000000", "LAUST1100000000000", "LASST1100000000000", "LAUCN1100100000000", "LAUCN5403700000000", "LAUCN2400900000000", "LAUCN2401700000000", "LAUCN5104700000000"):
+              ids.append(x + "03")
+          ids += ["SMS11479000000000001", "SMS11000000000000001", "SMS51116940000000001"]
+          for i in range(0, len(ids), 50):
+              body = json.dumps({"seriesid": ids[i:i+50], "startyear": "2006", "endyear": "2025", "registrationkey": os.environ["BLS_API_KEY"]}).encode()
+              a = json.load(urllib.request.urlopen(urllib.request.Request("https://api.bls.gov/publicAPI/v2/timeseries/data/", body, {"Content-Type": "application/json"})))
+              print(a["status"])
+              for s in a["Results"]["series"]:
+                  d = s["data"]
+                  if d: print("FOUND", s["seriesID"], len(d), d[-1]["year"], d[-1]["period"], d[0]["year"], d[0]["period"], d[0]["value"])
+          P
+          python look.py

@@ -13,12 +13,12 @@ def parse(answer):
     """API answer -> {series: {"2026-10": 3.6}}. Months BLS marks as unavailable ("-") become None."""
     if answer["status"] != "REQUEST_SUCCEEDED":
         raise ValueError("BLS refused the request: " + "; ".join(answer.get("message", [])))
-    return {s["seriesID"]: {f"{d['year']}-{d['period'][1:]}": None if d["value"] == "-" else float(d["value"].replace(",", ""))
+    return {s["seriesID"]: {f"{d['year']}-{d['period'][1:]}": None if d["value"] in ("-", "") else float(d["value"].replace(",", ""))
                             for d in s["data"] if "M01" <= d["period"] <= "M12"}
             for s in answer["Results"]["series"]}
 
 
-def fetch(ids, first, last):
+def fetch(ids, first, last, may_be_missing=False):
     ids, key = list(dict.fromkeys(ids)), os.environ["BLS_API_KEY"]
     requests = [(ids[i:i + BATCH], year) for i in range(0, len(ids), BATCH) for year in range(first, last + 1, YEARS)]
 
@@ -33,6 +33,6 @@ def fetch(ids, first, last):
             for series, months in answer.items():
                 data[series].update(months)
     missing = [i for i in ids if not data[i]]
-    if missing:
+    if missing and not may_be_missing:
         raise ValueError("BLS did not return: " + ", ".join(missing))
     return data

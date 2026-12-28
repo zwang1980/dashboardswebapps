@@ -3,6 +3,7 @@
     count_bars     vertical bars for counts
     rate_lines     lines for rates and averages
     ranking_bars   horizontal bars for ranked lists
+    county_map     counties and cities shaded in groups
 """
 import html
 import math
@@ -11,7 +12,7 @@ import textwrap
 import pandas as pd
 import plotly.graph_objects as go
 
-from dashboard.theme import GRID, PAGE, SERIES, TEXT, TEXT_2
+from dashboard.theme import GRID, PAGE, SERIES, SHADES, TEXT, TEXT_2
 
 CONFIG = {"displayModeBar": False, "scrollZoom": False}
 
@@ -128,17 +129,47 @@ def _end_labels(fig, wide, with_names, height, unit):
 
 def ranking_bars(values, label):
     """`values` comes sorted, biggest first. Losses go to the left of the zero line."""
-    fig = _figure(max(38 * len(values), 120) + 20, bargap=0.35)
-    names = ["<br>".join(textwrap.wrap(n, 24)) for n in values.index]
+    fig = _figure(max(42 * len(values), 120) + 20, bargap=0.35)
+    names = ["<br>".join(textwrap.wrap(n, 20)) for n in values.index]
     text = [label(v) for v in values]
     fig.add_bar(y=names, x=values, orientation="h", marker=dict(color=SERIES[0], cornerradius=4, line_width=0),
                 text=text, textposition="outside", textfont=dict(color=TEXT, size=14), cliponaxis=False,
                 hovertemplate="%{y}<br><b>%{text}</b><extra></extra>")
     low, high = min(values.min(), 0), max(values.max(), 0)
-    room = (high - low or 1) * 0.2  # for the figures at the ends of the bars
+    room = (high - low or 1) * 0.45  # for the figures at the ends of the bars, also on phones
     fig.update_xaxes(visible=False, range=[low - room if low < 0 else 0, high + room])
     if low < 0:
         fig.add_vline(x=0, line=dict(color=TEXT_2, width=1))
     fig.update_yaxes(autorange="reversed", showgrid=False, tickfont=dict(color=TEXT, size=13), ticks="outside", ticklen=6, tickcolor=PAGE)
-    fig.update_layout(margin=dict(l=168, r=0, t=4, b=4))
+    fig.update_layout(margin=dict(l=144, r=0, t=4, b=4))
     return fig
+
+
+def shades(count):
+    """`count` steps of blue. With fewer than five groups they still run from the lightest to the darkest."""
+    return [SHADES[round(i * (len(SHADES) - 1) / max(count - 1, 1))] for i in range(count)]
+
+
+def county_map(shapes, groups, hover, outlined, height=370):
+    """`groups` is each place's group number by map code, `hover` its text, and `outlined` the codes to draw a line around."""
+    fig = _figure(height)
+    colors = shades(groups.max() + 1)
+    steps = [(edge / len(colors), c) for i, c in enumerate(colors) for edge in (i, i + 1)]
+    common = dict(geojson=shapes, showscale=False)
+    fig.add_choropleth(locations=groups.index, z=groups, zmin=-0.5, zmax=len(colors) - 0.5, colorscale=steps,
+                       marker_line=dict(color=PAGE, width=0.7), customdata=hover.reindex(groups.index),
+                       hovertemplate="%{customdata}<extra></extra>", **common)
+    if len(outlined):
+        fig.add_choropleth(locations=outlined, z=[0] * len(outlined), colorscale=[(0, "rgba(0,0,0,0)"), (1, "rgba(0,0,0,0)")],
+                           marker_line=dict(color=TEXT, width=2), hoverinfo="skip", **common)
+    fig.update_geos(visible=False, projection_type="mercator", bgcolor="rgba(0,0,0,0)",
+                    lonaxis_range=[-83.75, -75.15], lataxis_range=[36.45, 39.55])  # the edges of Virginia
+    fig.update_layout(margin=dict(l=0, r=0, t=0, b=0), hoverlabel_align="left",
+                      paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")  # see-through, as it overlaps its neighbors on phones
+    return fig
+
+
+def map_legend(labels):
+    key = "".join(f'<span style="display:inline-flex;align-items:center;gap:6px"><i style="width:18px;height:14px;border-radius:3px;'
+                  f'background:{color}"></i>{html.escape(label)}</span>' for color, label in zip(shades(len(labels)), labels))
+    return f'<div style="display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:{TEXT}">{key}</div>'

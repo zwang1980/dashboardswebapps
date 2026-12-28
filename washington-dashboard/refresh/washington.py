@@ -92,6 +92,13 @@ def rest_of_dc(series):
     return rows
 
 
+def up_to_common_month(table):
+    """DC's figures come out with the states', ahead of the other counties'. Stop every place at the newest month they all have."""
+    bls_only = table[table["measure"].isin([*LABOR_FORCE, "hours", "jobs"])].dropna(subset="value")
+    common = bls_only.groupby(["measure", "area"])["month"].max().groupby("measure").min()
+    return table[~(table["month"] > table["measure"].map(common).fillna("9999"))]
+
+
 KEYS = ["measure", "group", "item", "month"]
 
 
@@ -128,6 +135,7 @@ def build(series, tax, prices):
                 rows += [("metro" if area == METRO else "part", area, "house_prices", "Total", item, m, v) for area in (METRO, *PARTS)]
     table = pd.DataFrame(rows, columns=["level", "area", "measure", "group", "item", "month", "value"])
     table["value"] = table["value"].astype(float)
+    table = up_to_common_month(table)
     table = pd.concat([table, maryland(table)], ignore_index=True)
     table = table[table["month"] >= f"{FIRST_YEAR}-01"]
     table["month"] = pd.to_datetime(table["month"], format="%Y-%m")
@@ -213,17 +221,17 @@ def check(tables):
 
 # What has to have a new month before a refresh. House prices and county industries are quarterly, so they come along
 # when they are ready.
-FIRST_LOOK = {"metro": LAUS[METRO] + "03", "county": "LAUCN110010000000003"}
+FIRST_LOOK = {"metro": LAUS[METRO] + "03", "Maryland counties": "LAUCN240310000000003", "Virginia counties": "LAUCN510590000000003"}
 
 
 def waiting_for(saved, series, tax):
     """What has no newer month than the saved tables."""
-    def newest(level, measure):
-        t = saved[level]
+    def newest(measure):
+        t = saved["part"]
         return f"{t[t['measure'] == measure].dropna(subset='value')['month'].max():%Y-%m}"
-    out = [level for level, i in FIRST_LOOK.items()
-           if max(m for m, v in series[i].items() if v is not None) <= newest(level, "unemployment_rate")]
-    if max(m for months in tax.values() for m in months) <= newest("part", "sales_tax"):
+    out = [name for name, i in FIRST_LOOK.items()
+           if max(m for m, v in series[i].items() if v is not None) <= newest("unemployment_rate")]
+    if max(m for months in tax.values() for m in months) <= newest("sales_tax"):
         out.append("sales tax")
     return out
 

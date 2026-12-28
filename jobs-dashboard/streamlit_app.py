@@ -1,4 +1,4 @@
-"""US jobs dashboard. Run with:  streamlit run streamlit_app.py"""
+"""AyrHills Labor Market Tracker. Run with:  streamlit run streamlit_app.py"""
 import re
 
 import pandas as pd
@@ -7,7 +7,7 @@ import streamlit as st
 from dashboard import charts, data
 from dashboard.theme import BRAND, ON_BRAND, SERIES, TEXT
 
-st.set_page_config(page_title="US Jobs Dashboard", page_icon=":material/bar_chart:", layout="wide")
+st.set_page_config(page_title="AyrHills Labor Market Tracker", page_icon=":material/bar_chart:", layout="wide")
 
 FIRST = pd.Timestamp("2007-01-01")
 RANGES = {"Last 2 years": 24, "Last 5 years": 60, "Last 10 years": 120, "Since 2007": None, "Custom": None}
@@ -158,7 +158,7 @@ st.html("<style>.stMainBlockContainer{padding:4.5rem 2rem 3rem} @media(max-width
         ".st-key-key_figures :is([data-testid=stMetricLabel],[data-testid=stMetricDelta],[data-testid=stMetricLabel] *,[data-testid=stMetricDelta] *)"
         "{white-space:normal;overflow:visible;height:auto}}</style>")
 st.html(f"""<div style="background:{BRAND};color:{ON_BRAND};border-radius:12px;padding:20px 24px">
-<h1 style="margin:0;padding:0;font-size:2rem;line-height:1.2;color:{ON_BRAND}">US Jobs Dashboard</h1>
+<h1 style="margin:0;padding:0;font-size:2rem;line-height:1.2;color:{ON_BRAND}">AyrHills Labor Market Tracker</h1>
 <p style="margin:6px 0 0;font-size:1rem">{area_name}. Jobs, unemployment, prices and pay from the Bureau of Labor Statistics.</p></div>""")
 
 figures = []

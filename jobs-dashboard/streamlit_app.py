@@ -151,7 +151,11 @@ st.html(f"<style>[data-testid=stButtonGroup] button{{background:#FFFFFF;color:{T
         "@media(min-width:641px){[data-testid=stColumn]:has([class*=st-key-filters_]){flex:0 0 176px;min-width:176px} "
         "[data-testid=stColumn]:has([class*=st-key-filters_])+[data-testid=stColumn]{flex:1 1 0;min-width:0}}</style>")
 st.html("<style>.stMainBlockContainer{padding:4.5rem 2rem 3rem} @media(max-width:640px){.stMainBlockContainer{padding:4.5rem 1rem 2rem} "
-        ".st-key-key_figures>:last-child:nth-child(odd){grid-column:1/-1}} "
+        ".st-key-key_figures>:last-child:nth-child(odd){grid-column:1/-1} "
+        ".st-key-key_figures [data-testid=stMetricValue]{font-size:1.75rem}} "
+        # The comparison button lines up with the month beside it, or sits just below it on phones
+        ".st-key-figures_header{row-gap:0} .st-key-figures_header [data-testid=stButtonGroup]{position:relative;top:8px} "
+        "@media(max-width:640px){.st-key-figures_header{row-gap:10px} .st-key-figures_header [data-testid=stButtonGroup]{top:0}} "
         # Key figures: four across, or two across where the page is narrower than 720px
         ".st-key-key_figures{display:grid;gap:12px;"
         "grid-template-columns:repeat(auto-fill,minmax(clamp(25% - 9px,(720px - 100%)*999,50% - 6px),1fr))} "
@@ -173,19 +177,31 @@ st.html("<style>.stMainBlockContainer :is([data-testid=stLayoutWrapper]:has(>.st
         "@media(max-width:640px){.stMainBlockContainer :is([data-testid=stLayoutWrapper]:has(>.st-key-page_title),.st-key-page_title){display:flex}}</style>")
 
 figures = []
+figures_header = st.container(horizontal=True, vertical_alignment="center", gap="medium", key="figures_header")
+figures_row = st.container(horizontal=True, key="key_figures")
+with figures_header:
+    month_header = st.container(width="content")
+    compare = st.segmented_control(
+        "Compare", ["Month over Month", "Year over Year"], default="Month over Month", required=True, label_visibility="collapsed")
+span = 1 if compare == "Month over Month" else 12
+
+
+def earlier(month):
+    """The month to compare with, in words: "Oct" for the month before, or "a year ago"."""
+    return f"{month - pd.DateOffset(months=1):%b}" if span == 1 else "a year ago"
 
 
 def key_figure(label, series, text, up_is_good):
-    """A figure compared with a year ago: green for good news, red for bad news, gray for no change as shown."""
-    series = series.loc[:end]
-    month, value = data.last_value(series)
+    """A figure compared with the month before or a year ago: green for good news, red for bad news, gray for no change as shown."""
+    month, value = data.last_value(series.loc[:end])
     if month is None:
         return
-    before = series.get(month - pd.DateOffset(months=12))
+    before = series.get(month - pd.DateOffset(months=span))
+    when = f"in {earlier(month)}" if span == 1 else earlier(month)
     if before is None or pd.isna(before):
-        note, direction = "No figure a year ago", 0
+        note, direction = f"No figure {when}", 0
     else:
-        note = f"Was {text(before)} a year ago"
+        note = f"Was {text(before)} {when}"
         direction = 0 if text(value) == text(before) else 1 if value > before else -1
     add_figure(label, month, text(value), note, direction, up_is_good)
 
@@ -199,12 +215,12 @@ def add_figure(label, month, value, note, direction, up_is_good):
 if area.has("unemployment_rate", "Everyone"):
     key_figure("Unemployment", area.get("unemployment_rate", "Everyone")["Everyone"], percent, up_is_good=False)
 if area.has("jobs", "Total"):
-    # This figure is already a change, so its color shows whether jobs grew or fell that month.
-    month, change = data.last_value(data.change(area.get("jobs", "Total").iloc[:, 0], 1).loc[:end])
+    # The figure itself is the change over the chosen span, so its color shows whether jobs grew or fell.
+    month, change = data.last_value(data.change(area.get("jobs", "Total").iloc[:, 0], span).loc[:end])
     if month is not None:
         direction = int(change > 0) - int(change < 0)
         note = {1: "More jobs than", -1: "Fewer jobs than", 0: "Same as"}[direction]
-        add_figure("Change in Jobs", month, signed(change), f"{note} {month - pd.DateOffset(months=1):%b}", direction, True)
+        add_figure("Change in Jobs", month, signed(change).replace(" million", "M"), f"{note} {earlier(month)}", direction, True)
 if area.has("openings"):
     key_figure("Job Openings", area.get("openings", "Total")["Total"], lambda v: people(v).replace(" million", "M"), up_is_good=True)
 if area.has("cpi"):
@@ -212,13 +228,14 @@ if area.has("cpi"):
 if area.has("pay"):
     pay = area.get("pay", "Total")
     pay_growth = data.percent_change(pay, 12)["Total"].rename("Hourly pay")
-    key_figure("Pay Growth", pay_growth, percent, up_is_good=True)
+    # Always growth over 12 months. The comparison shows whether that growth sped up or slowed down.
+    key_figure("12-Month Pay Growth", pay_growth, percent, up_is_good=True)
 
 if figures:
     # The newest month is the header. A figure that comes out later than the others shows its own month.
     newest = max(month for _, month, *_ in figures)
-    st.header(f"{newest:%b %Y}", anchor=False)
-    with st.container(horizontal=True, key="key_figures"):
+    month_header.header(f"{newest:%b %Y}", anchor=False)
+    with figures_row:
         for label, month, value, note, color, arrow in figures:
             label = label if month == newest else f"{label}, {month:%b %Y}"
             st.metric(label, value, note, delta_color=color, delta_arrow=arrow, border=True)

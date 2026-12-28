@@ -94,11 +94,11 @@ class App(unittest.TestCase):
             app = self.run_app()
             st.cache_data.clear()
         self.assertEqual(self.widget(app, "selectbox", "Area").options, ["Adams County", "Brown County"])
-        self.assertEqual([b.label for b in app.button_group], ["Time Range"])
+        self.assertEqual({b.label for b in app.button_group}, {"Time Range", "Compare"})
         self.assertEqual({h.value for h in app.header}, {"Filters", "Jun 2026", "Unemployment"})
 
     def test_key_figures_are_green_for_good_news_and_red_for_bad(self):
-        def page(unemployment, jobs):
+        def page(unemployment, jobs, compare="Year over Year"):
             """The first value is a year before the last one."""
             table = pd.concat([rows("Test Area", "unemployment_rate", "Everyone", "Everyone", True, unemployment),
                                rows("Test Area", "jobs", "Total", "All industries", True, jobs)])
@@ -107,6 +107,8 @@ class App(unittest.TestCase):
             with mock.patch.object(data, "available_levels", lambda: ["National"]), \
                     mock.patch.object(data, "load", lambda level: table):
                 app = self.run_app()
+                self.widget(app, "button_group", "Compare").set_value(compare).run()
+                self.assertFalse(app.exception)
             st.cache_data.clear()
             return [(m.proto.color, m.proto.direction) for m in app.metric]
 
@@ -119,6 +121,10 @@ class App(unittest.TestCase):
         self.assertEqual(page([4.0] * 13, flat + [101.0])[1], (green, up))
         self.assertEqual(page([4.0] * 13, flat + [99.0])[1], (red, down))
         self.assertEqual(page([4.0] * 13, flat + [100.0])[1], (gray, none))
+        # Up on the year, down on the month
+        rate, jobs = [4.0] * 11 + [6.0, 5.0], [100.0] * 11 + [103.0, 102.0]
+        self.assertEqual(page(rate, jobs), [(red, up), (green, up)])
+        self.assertEqual(page(rate, jobs, "Month over Month"), [(green, down), (red, down)])
 
 
 if __name__ == "__main__":

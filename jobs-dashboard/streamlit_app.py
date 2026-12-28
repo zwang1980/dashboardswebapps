@@ -1,20 +1,28 @@
 """Labor Market Tracker. Run with:  streamlit run streamlit_app.py"""
 import re
 import sys
+import threading
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
-# After an update is published, Streamlit can run this new file with the old dashboard modules still in memory.
-# Forget them when their files have changed, so the imports below always match this file.
-newest_change = max(f.stat().st_mtime_ns for f in (Path(__file__).parent / "dashboard").glob("*.py"))
-if getattr(sys.modules.get("dashboard"), "LOADED", None) != newest_change:
-    for name in [m for m in list(sys.modules) if m.split(".")[0] == "dashboard"]:
-        sys.modules.pop(name, None)
 
-from dashboard import charts, data
-from dashboard.theme import BRAND, ON_BRAND, SERIES, TEXT, TEXT_2, TITLE_FONT, TITLE_FONT_CSS
+@st.cache_resource(show_spinner=False)
+def import_lock():
+    """One lock for all visitors, so nobody imports the modules while they are being replaced."""
+    return threading.Lock()
+
+
+# After an update is published, Streamlit can run this new file with the old dashboard modules still in memory.
+# Forget them when their files have changed, so these imports always match this file.
+with import_lock():
+    newest_change = max(f.stat().st_mtime_ns for f in (Path(__file__).parent / "dashboard").glob("*.py"))
+    if getattr(sys.modules.get("dashboard"), "LOADED", None) != newest_change:
+        for name in [m for m in list(sys.modules) if m.split(".")[0] == "dashboard"]:
+            del sys.modules[name]
+    from dashboard import charts, data
+    from dashboard.theme import BRAND, ON_BRAND, SERIES, TEXT, TEXT_2, TITLE_FONT, TITLE_FONT_CSS
 
 st.set_page_config(page_title="Labor Market Tracker", page_icon=":material/bar_chart:", layout="wide",
                    initial_sidebar_state=320)  # menu width in pixels, so the title fits on one line
@@ -186,6 +194,10 @@ st.html("<style>.stMainBlockContainer :is([data-testid=stLayoutWrapper]:has(>.st
         ".stApp:has([data-testid=stSidebar][data-collapsed=true]) .stMainBlockContainer "
         ":is([data-testid=stLayoutWrapper]:has(>.st-key-page_title),.st-key-page_title){display:flex} "
         "@media(max-width:640px){.stMainBlockContainer :is([data-testid=stLayoutWrapper]:has(>.st-key-page_title),.st-key-page_title){display:flex}}</style>")
+
+refreshes = data.refresh_note(level, latest, pd.Timestamp.now("America/New_York").tz_localize(None).normalize())
+if refreshes:
+    st.caption(f":material/calendar_month: {refreshes}")
 
 figures = []
 figures_header = st.container(horizontal=True, vertical_alignment="center", gap="medium", key="figures_header")

@@ -68,6 +68,17 @@ class Refresh(unittest.TestCase):
             national.check(saved[~late])
 
 
+class RefreshNote(unittest.TestCase):
+    def test_next_refresh_follows_the_data_and_the_calendar(self):
+        def due(newest, today):
+            return data.refresh_note("National", pd.Timestamp(newest), pd.Timestamp(today)).split("Next refresh: ")[1]
+
+        self.assertEqual(due("2026-11-01", "2027-01-13"), "Jan 13, 2027.")
+        self.assertEqual(due("2026-11-01", "2027-01-14"), "as soon as all the new data is out.")
+        self.assertEqual(due("2026-12-01", "2027-01-14"), "Feb 11, 2027.")
+        self.assertEqual(due("2027-11-01", "2027-12-11"), "mid-January 2028.")
+
+
 class Lines(unittest.TestCase):
     def test_month_between_gaps_still_gets_a_dot(self):
         self.assertEqual(charts._dots(monthly([1, 2, None, 3, None, 4, 5])["A"]), [0, 0, 0, 8, 0, 0, 8])

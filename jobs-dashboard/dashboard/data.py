@@ -2,6 +2,7 @@
 
 Every level uses the same columns: area, measure, group, item, adjusted, month, value.
 """
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -23,6 +24,26 @@ def available_levels():
 
 def load(level):
     return pd.read_parquet(DATA / LEVELS[level])
+
+
+def refresh_note(level, newest, today):
+    """When the data was last refreshed and when the next refresh is due, or None for a level that does not say.
+
+    The refresh waits for every release, so it is due on the latest date in that month's row of the release calendar.
+    """
+    file = DATA / LEVELS[level]
+    refreshed, calendar = file.with_suffix(".json"), file.with_name(file.stem + "_releases.csv")
+    if not refreshed.exists():
+        return None
+    last = pd.Timestamp(json.loads(refreshed.read_text())["refreshed"])
+    dates = pd.read_csv(calendar, index_col="month", parse_dates=["jobs", "prices", "openings"]) if calendar.exists() else pd.DataFrame()
+    month = f"{newest + pd.DateOffset(months=1):%Y-%m}"
+    if month not in dates.index:  # BLS has not announced the dates yet, or they still need adding to the calendar
+        due = f"mid-{newest + pd.DateOffset(months=2):%B %Y}"
+    else:
+        day = dates.loc[month].max()
+        due = f"{day:%b} {day.day}, {day.year}" if today <= day else "as soon as all the new data is out"
+    return f"Data is refreshed once a month. Last refresh: {last:%b} {last.day}, {last.year}. Next refresh: {due}."
 
 
 class Area:

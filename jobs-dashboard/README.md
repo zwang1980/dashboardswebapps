@@ -25,6 +25,8 @@ It opens at http://localhost:8501. The data is included. To download the latest 
 | `dashboard/theme.py`, `../.streamlit/config.toml` | Colors |
 | `refresh/national.py` | Downloads and checks the national data |
 | `data/national.parquet` | The data the app reads |
+| `data/national.json` | The date of the last refresh, written by the refresh |
+| `data/national_releases.csv` | BLS release dates by data month, for the "Next refresh" date on the page. Add a year when [BLS](https://www.bls.gov/schedule/) announces it. Job openings run a month behind, so each row has the date of the month before. |
 | `tests/` | `python -m unittest` checks the calculations and every filter |
 | `../.github/workflows/refresh.yml` | Refreshes the data once a month, when jobs, prices and job openings are all out |
 

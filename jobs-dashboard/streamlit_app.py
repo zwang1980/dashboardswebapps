@@ -1,11 +1,13 @@
 """US jobs dashboard. Run with:  streamlit run streamlit_app.py"""
+import re
+
 import pandas as pd
 import streamlit as st
 
 from dashboard import charts, data
 from dashboard.theme import BRAND, SERIES, TEXT
 
-st.set_page_config(page_title="US jobs dashboard", page_icon=":material/bar_chart:", layout="wide")
+st.set_page_config(page_title="US Jobs Dashboard", page_icon=":material/bar_chart:", layout="wide")
 
 FIRST = pd.Timestamp("2007-01-01")
 RANGES = {"Last 2 years": 24, "Last 5 years": 60, "Last 10 years": 120, "Since 2007": None, "Custom": None}
@@ -31,6 +33,13 @@ def percent(value):
 
 def signed_percent(value):
     return ("+" if value > 0 else "") + percent(value)
+
+
+def title_case(text):
+    """Capitalize a title that is put together from filter choices, such as "Monthly change in jobs: All industries"."""
+    small = {"a", "and", "as", "at", "by", "for", "in", "of", "on", "or", "the", "to"}
+    words = re.split(r"([ -])", text)
+    return "".join(w if w in small and i else w[:1].upper() + w[1:] for i, w in enumerate(words))
 
 
 def kind(wide):
@@ -104,12 +113,12 @@ with st.sidebar:
     area_name = st.selectbox("Area", areas) if len(areas) > 1 else areas[0]
     if table.loc[table["area"] == area_name, "adjusted"].nunique() > 1:
         adjusted = st.segmented_control(
-            "Seasonal adjustment", ["Adjusted", "Not adjusted"], default="Adjusted", required=True,
+            "Seasonal Adjustment", ["Adjusted", "Not adjusted"], default="Adjusted", required=True,
             help="Adjusted figures remove patterns that repeat every year, such as holiday hiring, so months can "
                  "be compared with each other. Unadjusted figures are the actual counts.") == "Adjusted"
     else:
         adjusted = bool(table.loc[table["area"] == area_name, "adjusted"].iloc[0])
-    chosen = buttons("Time range", list(RANGES), "Last 5 years")
+    chosen = buttons("Time Range", list(RANGES), "Last 5 years")
     latest = table["month"].max()
     if chosen == "Custom":
         months = list(pd.date_range(FIRST, latest, freq="MS"))
@@ -149,7 +158,7 @@ st.html("<style>.stMainBlockContainer{padding:4.5rem 2rem 3rem} @media(max-width
         ".st-key-key_figures :is([data-testid=stMetricLabel],[data-testid=stMetricDelta],[data-testid=stMetricLabel] *,[data-testid=stMetricDelta] *)"
         "{white-space:normal;overflow:visible;height:auto}}</style>")
 st.html(f"""<div style="background:{BRAND};color:{TEXT};border-radius:12px;padding:20px 24px">
-<h1 style="margin:0;padding:0;font-size:2rem;line-height:1.2;color:{TEXT}">US jobs dashboard</h1>
+<h1 style="margin:0;padding:0;font-size:2rem;line-height:1.2;color:{TEXT}">US Jobs Dashboard</h1>
 <p style="margin:6px 0 0;font-size:1rem">{area_name}. Jobs, unemployment, prices and pay from the Bureau of Labor Statistics.</p></div>""")
 
 figures = []
@@ -170,16 +179,16 @@ if area.has("unemployment_rate", "Everyone"):
                lambda now, old: f"{percent(old)} a year earlier")
 if area.has("jobs", "Total"):
     total = area.get("jobs", "Total").iloc[:, 0]
-    key_figure("Change in jobs", data.change(total, 1), signed, lambda now, old: f"{signed(old)} a year earlier")
+    key_figure("Change in Jobs", data.change(total, 1), signed, lambda now, old: f"{signed(old)} a year earlier")
 if area.has("openings"):
-    key_figure("Job openings", area.get("openings", "Total")["Total"], lambda v: people(v).replace(" million", "M"), lambda now, old: f"{people(old)} a year earlier")
+    key_figure("Job Openings", area.get("openings", "Total")["Total"], lambda v: people(v).replace(" million", "M"), lambda now, old: f"{people(old)} a year earlier")
 if area.has("cpi"):
     inflation = data.percent_change(area.get("cpi", "Total"), 12)
     key_figure("Inflation", inflation["All prices"], percent, lambda now, old: f"{percent(old)} a year earlier")
 if area.has("pay"):
     pay = area.get("pay", "Total")
     pay_growth = data.percent_change(pay, 12)["Total"].rename("Hourly pay")
-    key_figure("Pay growth", pay_growth, percent, lambda now, old: f"{percent(old)} a year earlier")
+    key_figure("Pay Growth", pay_growth, percent, lambda now, old: f"{percent(old)} a year earlier")
 
 with st.container(horizontal=True, key="key_figures"):
     for label, value, note in figures:
@@ -201,26 +210,26 @@ if area.has("jobs"):
     series = jobs[industry]
     with chart:
         if view == "Total jobs":
-            count_section(f"Total jobs: {industry}", f"Number of jobs each month. {kind(jobs)}.", series, "jobs")
+            count_section(title_case(f"Total jobs: {industry}"), f"Number of jobs each month. {kind(jobs)}.", series, "jobs")
         else:
             span = 1 if view == "Monthly change" else 12
             note = "Jobs added or lost since the month before." if span == 1 else "Jobs added or lost since the same month a year earlier."
-            count_section(f"{view} in jobs: {industry}", f"{note} {kind(jobs)}.", data.change(series, span), "jobs", True)
+            count_section(title_case(f"{view} in jobs: {industry}"), f"{note} {kind(jobs)}.", data.change(series, span), "jobs", True)
 
     details = [g for g in ("Detailed industry", "Sector") if g in groups]
     if details:
-        st.header("Top 10 industries", anchor=False)
+        st.header("Top 10 Industries", anchor=False)
         spans = {"1 month": 1, "12 months": 12, "5 years": 60}
         filters, chart = filters_and_chart("top10")
         with filters:
-            ranking = buttons("Rank by", list(data.RANKINGS), "Most jobs added")
-            span_name = buttons("Change over", list(spans), "12 months", disabled=ranking == "Largest employers")
-            detail = buttons("Industry detail", details, details[0],
+            ranking = buttons("Rank By", list(data.RANKINGS), "Most jobs added")
+            span_name = buttons("Change Over", list(spans), "12 months", disabled=ranking == "Largest employers")
+            detail = buttons("Industry Detail", details, details[0],
                              format_func={"Detailed industry": "Detailed", "Sector": "Major sectors"}.get)
         jobs = area.get("jobs", detail)
         month, values = data.top10(jobs, ranking, spans[span_name], end)
         with chart.container(border=True):
-            st.subheader(ranking, anchor=False)
+            st.subheader(title_case(ranking), anchor=False)
             when = f"In {month:%B %Y}" if ranking == "Largest employers" else f"Change over the {span_name} to {month:%B %Y}".replace("the 1 month", "the month")
             few = f" Only {len(values)} qualify." if 0 < len(values) < 10 else ""
             st.caption(f"{when}, out of {jobs.shape[1]} {'industries' if detail != 'Sector' else 'sectors'}.{few} {kind(jobs)}.")
@@ -240,22 +249,22 @@ if area.has("unemployment_rate"):
     order = [g for g in ("Everyone", "Sex", "Age", "Race or ethnicity", "Education (age 25+)") if g in groups]
     filters, chart = filters_and_chart("unemployment") if len(order) > 1 else (st.container(), st.container())
     with filters:
-        group = buttons("Break down by", order, order[0]) if len(order) > 1 else order[0]
+        group = buttons("Break Down By", order, order[0]) if len(order) > 1 else order[0]
     rates = area.get("unemployment_rate", group)
     items = list(table.loc[(table["measure"] == "unemployment_rate") & (table["group"] == group), "item"].unique())
     if group.startswith("Education"):
         items = ["No diploma", "High school", "Some college", "Bachelor's or higher"]
     colors = dict(zip(items, SERIES))
     if len(items) > 1:
-        picked = filters.pills("Groups to show", items, selection_mode="multi", default=items, key=f"groups {group}")
+        picked = filters.pills("Groups to Show", items, selection_mode="multi", default=items, key=f"groups {group}")
         items = [i for i in items if i in picked] or items
     with chart:
-        rate_section("Unemployment rate", f"Share of people working or looking for work who have no job. {kind(rates)}.",
+        rate_section("Unemployment Rate", f"Share of people working or looking for work who have no job. {kind(rates)}.",
                      rates[items], colors, "unemployment")
 
     pair = [m for m in ("unemployed", "openings") if area.has(m)]
-    text = {"unemployed": ("Unemployed people", "People without a job who are looking for one."),
-            "openings": ("Job openings", "Unfilled jobs on the last business day of the month.")}
+    text = {"unemployed": ("Unemployed People", "People without a job who are looking for one."),
+            "openings": ("Job Openings", "Unfilled jobs on the last business day of the month.")}
     for column, measure in zip(st.columns(len(pair) or 1), pair):
         with column:
             wide = area.get(measure, "Everyone" if measure == "unemployed" else "Total")
@@ -264,14 +273,14 @@ if area.has("unemployment_rate"):
     shares = {"Working or looking": "participation_rate", "Working": "employment_rate"}
     shares = {name: area.get(m, "Everyone")["Everyone"] for name, m in shares.items() if area.has(m)}
     if shares:
-        rate_section("People in the labor force", "Share of everyone aged 16 and over who is working, or working or looking for work. "
+        rate_section("People in the Labor Force", "Share of everyone aged 16 and over who is working, or working or looking for work. "
                      + ("Seasonally adjusted." if adjusted else "Not seasonally adjusted."),
                      pd.DataFrame(shares), dict(zip(["Working or looking", "Working"], SERIES)), "participation")
 
 
 # ---------- Prices and pay ----------
 if area.has("cpi"):
-    st.header("Prices and pay", anchor=False)
+    st.header("Prices and Pay", anchor=False)
     colors = {"All prices": SERIES[0], "Without food and energy": SERIES[1], "Hourly pay": SERIES[1]}
     left, right = st.columns(2)
     with left:
@@ -279,7 +288,7 @@ if area.has("cpi"):
                      inflation[["All prices", "Without food and energy"]], colors, "inflation")
     if area.has("pay"):
         with right:
-            rate_section("Pay growth and inflation", f"Change from a year earlier. Average hourly pay is {kind(pay).lower()}.",
+            rate_section("Pay Growth and Inflation", f"Change from a year earlier. Average hourly pay is {kind(pay).lower()}.",
                          pd.concat([inflation["All prices"], pay_growth], axis=1), colors, "pay")
 
 st.caption(

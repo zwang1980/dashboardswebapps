@@ -1,4 +1,4 @@
-# US jobs dashboard (Streamlit)
+# US Jobs Dashboard (Streamlit)
 
 National jobs, unemployment, prices and pay from the Bureau of Labor Statistics, set up so state, metro area and
 county pages can reuse the same app.

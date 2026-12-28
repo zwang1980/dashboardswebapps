@@ -47,7 +47,7 @@ class Calculations(unittest.TestCase):
 
 
 # Options whose label on screen differs from the value behind it.
-OPTIONS = {"Industry detail": ["Detailed industry", "Sector"]}
+OPTIONS = {"Industry Detail": ["Detailed industry", "Sector"]}
 
 
 class Lines(unittest.TestCase):
@@ -68,19 +68,19 @@ class App(unittest.TestCase):
         for adjusted in (True, False):
             for kind, label in filters:
                 app = self.run_app()
-                self.widget(app, "button_group", "Seasonal adjustment").set_value("Adjusted" if adjusted else "Not adjusted").run()
+                self.widget(app, "button_group", "Seasonal Adjustment").set_value("Adjusted" if adjusted else "Not adjusted").run()
                 for option in OPTIONS.get(label) or self.widget(app, kind, label).options:
                     self.widget(app, kind, label).set_value(option).run()
                     self.assertFalse(app.exception, f"{label}: {option}, adjusted={adjusted}")
 
     def test_page_and_unemployment_filters(self):
-        self.try_every_option(("button_group", "Time range"), ("button_group", "Break down by"))
+        self.try_every_option(("button_group", "Time Range"), ("button_group", "Break Down By"))
 
     def test_jobs_filters(self):
         self.try_every_option(("button_group", "Show"), ("selectbox", "Industry"))
 
     def test_top10_filters(self):
-        self.try_every_option(("button_group", "Rank by"), ("button_group", "Change over"), ("button_group", "Industry detail"))
+        self.try_every_option(("button_group", "Rank By"), ("button_group", "Change Over"), ("button_group", "Industry Detail"))
 
     def test_county_style_level_shows_only_what_it_has(self):
         """A level with several areas, unadjusted rates only, and no prices or industries."""
@@ -93,7 +93,7 @@ class App(unittest.TestCase):
             app = self.run_app()
             st.cache_data.clear()
         self.assertEqual(self.widget(app, "selectbox", "Area").options, ["Adams County", "Brown County"])
-        self.assertEqual([b.label for b in app.button_group], ["Time range"])
+        self.assertEqual([b.label for b in app.button_group], ["Time Range"])
         self.assertEqual({h.value for h in app.header}, {"Filters", "Unemployment"})
 
 

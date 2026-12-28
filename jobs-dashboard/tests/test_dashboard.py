@@ -95,7 +95,7 @@ class App(unittest.TestCase):
             st.cache_data.clear()
         self.assertEqual(self.widget(app, "selectbox", "Area").options, ["Adams County", "Brown County"])
         self.assertEqual([b.label for b in app.button_group], ["Time Range"])
-        self.assertEqual({h.value for h in app.header}, {"Filters", "Unemployment"})
+        self.assertEqual({h.value for h in app.header}, {"Filters", "Jun 2026", "Unemployment"})
 
     def test_key_figures_are_green_for_good_news_and_red_for_bad(self):
         def page(unemployment, jobs):

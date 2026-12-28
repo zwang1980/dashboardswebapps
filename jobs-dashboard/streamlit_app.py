@@ -151,13 +151,15 @@ st.html(f"<style>[data-testid=stButtonGroup] button{{background:#FFFFFF;color:{T
         "@media(min-width:641px){[data-testid=stColumn]:has([class*=st-key-filters_]){flex:0 0 176px;min-width:176px} "
         "[data-testid=stColumn]:has([class*=st-key-filters_])+[data-testid=stColumn]{flex:1 1 0;min-width:0}}</style>")
 st.html("<style>.stMainBlockContainer{padding:4.5rem 2rem 3rem} @media(max-width:640px){.stMainBlockContainer{padding:4.5rem 1rem 2rem} "
-        ".st-key-key_figures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem} "
+        ".st-key-key_figures>:last-child:nth-child(odd){grid-column:1/-1}} "
+        # Key figures: four across, or two across where the page is narrower than 720px
+        ".st-key-key_figures{display:grid;gap:12px;"
+        "grid-template-columns:repeat(auto-fill,minmax(clamp(25% - 9px,(720px - 100%)*999,50% - 6px),1fr))} "
         ".st-key-key_figures>*{width:100%!important;min-width:0} "
-        ".st-key-key_figures>:last-child:nth-child(odd){grid-column:1/-1} "
         ".st-key-key_figures :is([data-testid=stElementContainer],[data-testid=stMetric],[data-testid=stMetric]>div){height:100%;box-sizing:border-box} "
         ".st-key-key_figures [data-testid=stMetricDelta]{border-radius:8px} "
         ".st-key-key_figures :is([data-testid=stMetricLabel],[data-testid=stMetricDelta],[data-testid=stMetricLabel] *,[data-testid=stMetricDelta] *)"
-        "{white-space:normal;overflow:visible;height:auto}}</style>")
+        "{white-space:normal;overflow:visible;height:auto}</style>")
 # The title sits above the filters. Where the left menu is closed, as on phones, the page shows it instead.
 title = (f'<div style="white-space:nowrap;overflow:hidden">'
          f'<h1 style="margin:0;padding:0;font-size:1.375rem;line-height:1.2;color:{BRAND};font-family:{TITLE_FONT}">Labor Market Tracker</h1>'
@@ -191,7 +193,7 @@ def key_figure(label, series, text, up_is_good):
 def add_figure(label, month, value, note, direction, up_is_good):
     color = "gray" if direction == 0 else "green" if (direction > 0) == up_is_good else "red"
     arrow = {1: "up", -1: "down", 0: "off"}[direction]
-    figures.append((f"{label}, {month:%b %Y}", value, note, color, arrow))
+    figures.append((label, month, value, note, color, arrow))
 
 
 if area.has("unemployment_rate", "Everyone"):
@@ -207,15 +209,19 @@ if area.has("openings"):
     key_figure("Job Openings", area.get("openings", "Total")["Total"], lambda v: people(v).replace(" million", "M"), up_is_good=True)
 if area.has("cpi"):
     inflation = data.percent_change(area.get("cpi", "Total"), 12)
-    key_figure("Inflation", inflation["All prices"], percent, up_is_good=False)
 if area.has("pay"):
     pay = area.get("pay", "Total")
     pay_growth = data.percent_change(pay, 12)["Total"].rename("Hourly pay")
     key_figure("Pay Growth", pay_growth, percent, up_is_good=True)
 
-with st.container(horizontal=True, key="key_figures"):
-    for label, value, note, color, arrow in figures:
-        st.metric(label, value, note, delta_color=color, delta_arrow=arrow, border=True, width=184)
+if figures:
+    # The newest month is the header. A figure that comes out later than the others shows its own month.
+    newest = max(month for _, month, *_ in figures)
+    st.header(f"{newest:%b %Y}", anchor=False)
+    with st.container(horizontal=True, key="key_figures"):
+        for label, month, value, note, color, arrow in figures:
+            label = label if month == newest else f"{label}, {month:%b %Y}"
+            st.metric(label, value, note, delta_color=color, delta_arrow=arrow, border=True)
 
 
 # ---------- Jobs ----------

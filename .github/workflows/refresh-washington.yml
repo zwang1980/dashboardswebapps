@@ -41,7 +41,7 @@ jobs:
         run: git diff --quiet -- data && echo "changed=no" >> "$GITHUB_OUTPUT" || echo "changed=yes" >> "$GITHUB_OUTPUT"
       - name: Test the dashboard with the new data
         if: steps.data.outputs.changed == 'yes' || github.event_name != 'schedule'
-        run: echo skipped for the first download  # python -m unittest
+        run: python -m unittest
       - name: Save new data
         run: |
           git add data
@@ -52,5 +52,3 @@ jobs:
             git pull --rebase origin "$GITHUB_REF_NAME"
             git push origin "HEAD:$GITHUB_REF_NAME"
           fi
-# first download
-# again

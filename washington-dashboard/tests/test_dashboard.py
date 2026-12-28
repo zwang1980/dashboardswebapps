@@ -6,7 +6,7 @@ import pandas as pd
 from streamlit.testing.v1 import AppTest
 
 from dashboard import charts, data
-from refresh import bls, house_prices, industries, sales_tax, virginia
+from refresh import bls, house_prices, industries, sales_tax, washington
 
 
 class Downloads(unittest.TestCase):
@@ -19,12 +19,12 @@ class Downloads(unittest.TestCase):
             bls.parse({"status": "REQUEST_NOT_PROCESSED", "message": ["daily limit"]})
 
     def test_sales_tax_reads_both_layouts(self):
-        names = {"bedford county": "019", "bland county": "021"}
-        year = "Locality,Month,Year,Tax\nBedford County,1,2010,10\nBedford city,1,2010,5\nBland County,2,2010,\n"
-        self.assertEqual(sales_tax.parse(year, names), [("019", "2010-01", 10), ("019", "2010-01", 5), ("021", "2010-02", None)])
-        month = ('\ufeffVIRGINIA DEPARTMENT OF TAXATION,\nSALES OF,MONTH-OCT 2026\n,\n019   BEDFORD,"1,000.50"\n'
+        names = {"fairfax county": "059", "fairfax city": "600"}
+        year = "Locality,Month,Year,Tax\nFairfax County,1,2010,10\nBland County,1,2010,5\nFairfax City,2,2010,\n"
+        self.assertEqual(sales_tax.parse(year, names), [("059", "2010-01", 10), ("600", "2010-02", None)])
+        month = ('\ufeffVIRGINIA DEPARTMENT OF TAXATION,\nSALES OF,MONTH-OCT 2026\n,\n059   FAIRFAX,"1,000.50"\n'
                  '021   BLAND,"2.00"\nTotal,"$1,002.50"\n')
-        self.assertEqual(sales_tax.parse(month, names), [("019", "2026-10", 1000.5), ("021", "2026-10", 2)])
+        self.assertEqual(sales_tax.parse(month, names), [("059", "2026-10", 1000.5)])
         with self.assertRaisesRegex(ValueError, "do not add up"):
             sales_tax.parse(month.replace("$1,002.50", "$2,002.50"), names)
 
@@ -43,46 +43,45 @@ class Downloads(unittest.TestCase):
         self.assertEqual(industries.parse_detail(text),
                          {"Restaurants and bars": 40, "Transportation equipment": None, "State government": 90})
 
-    def test_a_metro_sum_is_empty_when_one_county_is_hidden(self):
-        def fetch(ids, *args, **kwargs):
-            return {i: {"2026-05": 10.0, "2026-06": None if i == "ENU511051012" else 10.0} for i in ids}
-        with mock.patch.object(industries.bls, "fetch", fetch):
-            rows = {(item, month): jobs for _, _, item, month, jobs in industries.sector_rows({"M": ["51", "52"]}, 2026, 2026)}
-        self.assertEqual(rows["Construction", "2026-05"], 20)
-        self.assertTrue(pd.isna(rows["Construction", "2026-06"]))
-        self.assertEqual(rows["Manufacturing", "2026-06"], 20)
+    def test_dc_figures_wait_for_the_other_counties(self):
+        table = pd.DataFrame([("DC", "employed", "2026-10", 1.0), ("DC", "employed", "2026-11", 1.0), ("MD", "employed", "2026-10", 1.0),
+                              ("MD", "employed", "2026-11", None), ("VA", "sales_tax", "2026-12", 1.0)],
+                             columns=["area", "measure", "month", "value"])
+        self.assertEqual(list(washington.up_to_common_month(table)["month"]), ["2026-10", "2026-10", "2026-12"])
 
 
 class SavedData(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tables = {level.removesuffix(".parquet"): pd.read_parquet(data.DATA / level) for level in data.LEVELS.values()}
+        cls.tables = {f.removesuffix(".parquet"): pd.read_parquet(data.DATA / f) for f in data.LEVELS.values()}
 
     def test_passes_the_checks_and_a_partial_month_does_not(self):
-        virginia.check(self.tables)
-        virginia.check_industries(data.load_industries())
+        washington.check(self.tables)
+        washington.check_industries(data.load_industries())
         t = self.tables["county"]
-        late = (t.area == "Bath County") & (t.measure == "unemployed") & (t.month >= t.month.max())
+        late = (t.area == "Fairfax County, VA") & (t.measure == "unemployed") & (t.month >= t.month.max())
         with self.assertRaisesRegex(ValueError, "county unemployed"):
-            virginia.check(self.tables | {"county": t[~late]})
+            washington.check(self.tables | {"county": t[~late]})
 
-    def test_counties_add_up_to_the_state(self):
-        """The state's newest labor force figure is revised before the counties' are, so that month can be a little apart."""
-        for measure, allowed in (("sales_tax", 1), ("labor_force", 4_500)):
-            totals = {}
-            for level in ("county", "state"):
-                t = self.tables[level]
-                t = t[(t["measure"] == measure) & ~t["adjusted"]]
-                totals[level] = t.groupby("month")["value"].sum(min_count=1).dropna()
-            county, state = totals["county"], totals["state"]
-            self.assertLess((county - state).abs().max(), allowed, measure)
+    def test_maryland_jobs_are_close_to_the_quarterly_count(self):
+        """The Maryland side's jobs are worked out by subtraction. The count covers a little less, so allow 10%."""
+        places = washington.localities()
+        count = data.load_industries()
+        count = count[count["area"].isin(places.loc[places["part"] == washington.MARYLAND, "name"])]
+        month = count["month"].max()
+        jobs = self.tables["part"]
+        jobs = jobs[(jobs["area"] == washington.MARYLAND) & (jobs["month"] == month) & (jobs["measure"] == "jobs")]
+        count = count[count["month"] == month].groupby(["group", "item"])["value"].sum()
+        for group, item in (("Total", "All industries"), ("Detailed industry", "Federal government"), ("Sector", "Government")):
+            worked_out = jobs[(jobs["group"] == group) & (jobs["item"] == item)]["value"].item()
+            self.assertAlmostEqual(worked_out / count[group, item], 1, delta=0.1, msg=item)
 
     def test_waits_until_every_level_has_a_new_month(self):
-        old = {i: {"2020-01": 3.0} for i in virginia.FIRST_LOOK.values()}
+        old = {i: {"2020-01": 3.0} for i in washington.FIRST_LOOK.values()}
         new = {i: {"2099-01": 3.0} for i in old}
-        self.assertEqual(virginia.waiting_for(self.tables, old, {"001": {"2020-01": 1}}), ["state", "metro", "county", "sales tax"])
-        self.assertEqual(virginia.waiting_for(self.tables, new, {"001": {"2020-01": 1}}), ["sales tax"])
-        self.assertEqual(virginia.waiting_for(self.tables, new, {"001": {"2099-01": 1}}), [])
+        self.assertEqual(washington.waiting_for(self.tables, old, {"059": {"2020-01": 1}}), [*washington.FIRST_LOOK, "sales tax"])
+        self.assertEqual(washington.waiting_for(self.tables, new, {"059": {"2020-01": 1}}), ["sales tax"])
+        self.assertEqual(washington.waiting_for(self.tables, new, {"059": {"2099-01": 1}}), [])
 
 
 class Industries(unittest.TestCase):
@@ -96,12 +95,12 @@ class Industries(unittest.TestCase):
         self.assertEqual(names("Most jobs lost"), ["Big"])
         self.assertEqual(names("Fastest growing (%)"), ["Up"])  # Tiny started with too few jobs
 
-    def test_every_metro_area_has_enough_industries_for_a_top_10(self):
-        table = data.load("MSA")
-        for name in table["area"].unique():
-            jobs = data.Jobs(data.Area(table, name), "MSA", data.load_industries())
-            wide = jobs.get(jobs.groups()[0])
-            self.assertGreaterEqual(wide.dropna(how="all").iloc[-1].notna().sum(), 9, name)
+    def test_every_place_has_enough_industries_for_a_top_10(self):
+        for level in data.LEVELS:
+            table = data.load(level)
+            for name in table["area"].unique():
+                wide = data.Jobs(data.Area(table, name), data.load_industries()).get("Detailed industry")
+                self.assertGreaterEqual(wide.dropna(how="all").iloc[-1].notna().sum(), 10, name)
 
 
 class Map(unittest.TestCase):
@@ -109,7 +108,7 @@ class Map(unittest.TestCase):
         shapes, places = data.load_map()
         self.assertEqual({f["id"] for f in shapes["features"]}, set(places["fips"]))
         self.assertEqual(set(places["name"]), set(data.load("County")["area"]))
-        self.assertEqual(set(places["metro_name"].dropna()), set(data.load("MSA")["area"]))
+        self.assertEqual(set(places["part"]), set(data.load("DC, MD and VA")["area"]))
 
     def test_equal_figures_share_a_shade(self):
         groups = data.shade_groups(pd.Series([1.0, 1.0, 1.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]))
@@ -125,10 +124,10 @@ class Charts(unittest.TestCase):
         self.assertGreater(high, 2)
 
     def test_quarterly_lines_are_not_broken(self):
-        area = data.Area(data.load("MSA"), "Richmond, VA")
+        area = data.Area(data.load("Metro area"), washington.METRO)
         prices = area.get("house_prices")
         self.assertFalse(prices.isna().any().any())
-        self.assertEqual(charts._dots(prices["Metro"]).count(8), 1)
+        self.assertEqual(charts._dots(prices["Suburban Maryland"]).count(8), 1)
 
 
 DETAIL = ["Detailed industry", "Sector"]  # shown on screen as Detailed and Major sectors
@@ -152,10 +151,9 @@ class App(unittest.TestCase):
     def titles(self, app):
         return {h.value for h in app.subheader}
 
-    def every_filter(self, level):
-        app = self.run_app(level)
-        for button in ["Time Range", "Compare", "Shade Counties By", "Show Counts As", "Show", "Show Industry As", "Industry Detail"] + (
-                ["Seasonal Adjustment"] if level == "State" else ["Compare Rate With Virginia"]):
+    def every_filter(self, app, level):
+        toggle = "Compare DC, MD and VA Rates" if level == "Metro area" else "Compare Rate With Metro Area"
+        for button in ["Time Range", "Compare", "Shade Counties By", "Show Counts As", toggle, "Show", "Show Industry As", "Industry Detail"]:
             self.try_options(app, "button_group", button, DETAIL if button == "Industry Detail" else None)
         self.try_options(app, "selectbox", "Industry")
         for ranking in data.RANKINGS:
@@ -166,23 +164,25 @@ class App(unittest.TestCase):
                 if ranking != data.RANKINGS[0]:  # switched off for the ranking by size
                     self.try_options(app, "button_group", "Change Over")
 
-    def test_every_state_filter(self):
-        self.every_filter("State")
-
     def test_every_metro_filter(self):
-        self.every_filter("MSA")
+        self.every_filter(self.run_app("Metro area"), "Metro area")
+
+    def test_every_filter_for_a_part(self):
+        app = self.run_app("DC, MD and VA")
+        self.widget(app, "button_group", "Part of the Metro Area").set_value("Northern Virginia").run()
+        self.every_filter(app, "DC, MD and VA")
 
     def test_every_county_filter(self):
-        self.every_filter("County")
+        self.every_filter(self.run_app("County"), "County")
 
     def test_opens_on_the_last_two_years(self):
-        self.assertEqual(self.widget(self.run_app("State"), "button_group", "Time Range").value, "Last 2 years")
+        self.assertEqual(self.widget(self.run_app("Metro area"), "button_group", "Time Range").value, "Last 2 years")
 
-    def test_every_metro_area(self):
-        app = self.run_app("MSA")
-        self.assertEqual(len(self.widget(app, "selectbox", "Metro Area").options), 10)
-        self.try_options(app, "selectbox", "Metro Area")
-        self.assertEqual(len(app.metric), 8)
+    def test_every_part(self):
+        app = self.run_app("DC, MD and VA")
+        for part, figures in (("District of Columbia", 7), ("Suburban Maryland", 7), ("Northern Virginia", 8)):
+            self.try_options(app, "button_group", "Part of the Metro Area", [part])
+            self.assertEqual(len(app.metric), figures, part)
 
     def test_a_range_before_the_newest_quarter_and_one_after_it(self):
         app = self.run_app("County")
@@ -194,17 +194,20 @@ class App(unittest.TestCase):
 
     def test_every_county(self):
         app = self.run_app("County")
-        self.assertEqual(len(self.widget(app, "selectbox", "County or City").options), 133)
+        self.assertEqual(len(self.widget(app, "selectbox", "County or City").options), 23)
         self.try_options(app, "selectbox", "County or City")
 
-    def test_metro_charts_show_only_for_metro_areas(self):
-        metro_only = {"Average Weekly Hours", "House Price Index: Year over Year"}
-        self.assertLessEqual(metro_only, self.titles(self.run_app("MSA")))
-        for level in ("State", "County"):
-            shown = self.titles(self.run_app(level))
-            self.assertFalse(metro_only & shown)
-            self.assertLessEqual({"Unemployment Rate", "Unemployment", "Labor Force", "Employment", "Local Sales Tax Collections",
-                                  "Unemployment Rate by County and City", "Job Growth by Industry: Year over Year", "Most Jobs"}, shown)
+    def test_sales_tax_shows_only_where_it_is_published(self):
+        app = self.run_app("County")
+        for place, shown in (("Fairfax County, VA", True), ("Montgomery County, MD", False), ("Jefferson County, WV", False)):
+            self.widget(app, "selectbox", "County or City").set_value(place).run()
+            self.assertEqual("Local Sales Tax Collections" in self.titles(app), shown, place)
+        self.assertIn("Northern Virginia Sales Tax Collections", self.titles(self.run_app("Metro area")))
+
+    def test_hours_and_house_prices_are_not_shown_for_counties(self):
+        charts_shown = {"Average Weekly Hours", "House Price Index: Year over Year"}
+        for level in data.LEVELS:
+            self.assertEqual(charts_shown <= self.titles(self.run_app(level)), level != "County", level)
 
 
 if __name__ == "__main__":

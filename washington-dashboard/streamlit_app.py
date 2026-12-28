@@ -21,7 +21,7 @@ with import_lock():
         for name in [m for m in list(sys.modules) if m.split(".")[0] == "dashboard"]:
             del sys.modules[name]
     from dashboard import charts, data, style
-    from dashboard.theme import SERIES
+    from dashboard.theme import SERIES, TEXT_2
 
 st.set_page_config(page_title="Washington Metro Labor Market Tracker", page_icon=":material/bar_chart:", layout="wide",
                    initial_sidebar_state=320)  # menu width in pixels, so the title fits on one line
@@ -120,8 +120,8 @@ def show(fig, key, table, column_format):
         st.dataframe(table, column_config={c: st.column_config.NumberColumn(format=column_format) for c in table.columns})
 
 
-def line_section(title, note, wide, key, unit="%"):
-    """`wide` has the chosen area first, then what it is compared with."""
+def line_section(title, note, wide, key, unit="%", colors=None):
+    """`wide` has the chosen area first, then what it is compared with. `colors` replaces the usual order of colors."""
     with st.container(border=True):
         st.subheader(title, anchor=False)
         st.caption(note)
@@ -129,7 +129,7 @@ def line_section(title, note, wide, key, unit="%"):
         if not len(view.columns):
             st.info("No figures were published for these dates.")
             return
-        colors = dict(zip(wide.columns, SERIES))
+        colors = colors or dict(zip(wide.columns, SERIES))
         if len(view.columns) > 1:
             st.html(charts.legend({name: colors[name] for name in view.columns}))
         by_quarter = wide.index.freqstr.startswith("QS")
@@ -356,7 +356,9 @@ if level != "County":
                      + (" No index covers the whole metro area, so its three parts are shown. Suburban Maryland is Montgomery and "
                         "Frederick counties only." if level == "Metro area" else ""),
                      house_prices[[*(PARTS if level == "Metro area" else ["Area"]), "United States"]].rename(
-                         columns={"Area": short(area_name), PARTS[0]: short(PARTS[0])}), "house_prices")
+                         columns={"Area": short(area_name), PARTS[0]: short(PARTS[0])}), "house_prices",
+                     # The three parts keep their colors from the unemployment rate chart
+                     colors=dict(zip([*map(short, PARTS), "United States"], [*SERIES[1:4], TEXT_2])) if level == "Metro area" else None)
 
 
 # ---------- Industries ----------

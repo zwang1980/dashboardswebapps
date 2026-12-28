@@ -26,7 +26,7 @@ It opens at http://localhost:8501. The data is included. To download the latest 
 | `refresh/national.py` | Downloads and checks the national data |
 | `data/national.parquet` | The data the app reads |
 | `tests/` | `python -m unittest` checks the calculations and every filter |
-| `../.github/workflows/refresh.yml` | Looks for new data on weekday mornings and refreshes everything once a day |
+| `../.github/workflows/refresh.yml` | Refreshes the data once a month, when jobs, prices and job openings are all out |
 
 If a download looks wrong, the refresh stops with an error and the last good data stays in place.
 

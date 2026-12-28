@@ -2,16 +2,9 @@ name: Refresh data
 
 on:
   schedule:
-    # BLS publishes jobs and prices at 8:30 AM Eastern and job openings at 10:00 AM. FRED has them 10 to 20 minutes later.
-    # These runs look for a new month and stop within seconds when there is none.
-    - cron: "42,52 8 * * 1-5"
-      timezone: "America/New_York"
-    - cron: "2,12,22,32,42,52 9,10 * * 1-5"
-      timezone: "America/New_York"
-    - cron: "12,42 11 * * 1-5"
-      timezone: "America/New_York"
-    # Once a day, download everything, which also catches revisions and a late release.
-    - cron: "17 15 * * 1-5"
+    # The data is refreshed once a month, when jobs, prices and job openings all have a new month. Each weekday this
+    # looks at one small file and stops within seconds if any of the three is still to come.
+    - cron: "17 11 * * 1-5"
       timezone: "America/New_York"
   workflow_dispatch:
 
@@ -37,7 +30,7 @@ jobs:
           cache-dependency-path: jobs-dashboard/requirements.txt
       - run: pip install -r requirements.txt
       - name: Get new data
-        run: python -m refresh.national ${{ github.event_name == 'schedule' && github.event.schedule != '17 15 * * 1-5' && '--if-new' || '' }}
+        run: python -m refresh.national ${{ github.event_name == 'schedule' && '--when-complete' || '' }}
       - name: See whether anything changed
         id: data
         run: git diff --quiet -- data && echo "changed=no" >> "$GITHUB_OUTPUT" || echo "changed=yes" >> "$GITHUB_OUTPUT"

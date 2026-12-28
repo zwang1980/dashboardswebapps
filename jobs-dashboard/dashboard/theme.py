@@ -5,3 +5,4 @@ BRAND, ON_BRAND = "#1F689D", "#FFFFFF"  # title banner and selected buttons, and
 SERIES = ["#1F689D", "#2BA58C", "#CF9A35", "#8E479D", "#E15A54"]  # blue, teal, gold, plum, coral
 PAGE, PANEL, GRID = "#FFFFFF", "#FAF7F6", "#E8E1DF"
 TEXT, TEXT_2 = "#2B1D1B", "#6B5E5B"
+TITLE_FONT = "'Times New Roman', Times, 'Liberation Serif', serif"  # phones without Times New Roman use their own serif

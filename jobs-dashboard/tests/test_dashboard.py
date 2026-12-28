@@ -52,15 +52,20 @@ OPTIONS = {"Industry Detail": ["Detailed industry", "Sector"]}
 
 
 class Refresh(unittest.TestCase):
-    def test_looks_for_a_new_month_and_waits_for_a_whole_release(self):
-        measures = pd.concat([rows("Test Area", m, "Total", item, False, [1.0, 2.0, 3.0])
-                              for m in national.FIRST_LOOK for item in ("a", "b")])
-        same = {i: {"2024-02": 2.0, "2024-03": 3.0, "2024-04": None} for i in national.FIRST_LOOK.values()}
-        self.assertEqual(national.new_measures(measures, same), [])
-        self.assertEqual(national.new_measures(measures, same | {"PAYNSA": {"2024-04": 4.0}}), ["jobs"])
-        self.assertEqual(national.still_arriving(measures), [])
-        late = measures[~((measures.measure == "jobs") & (measures.item == "b") & (measures.month == "2024-03-01"))]
-        self.assertEqual(national.still_arriving(late), ["jobs"])
+    def test_waits_until_every_release_has_a_new_month(self):
+        saved = pd.concat([rows("Test Area", m, "Total", "a", False, [1.0, 2.0, 3.0]) for m in national.FIRST_LOOK])
+        old = {i: {"2024-03": 3.0, "2024-04": None} for i in national.FIRST_LOOK.values()}
+        new = {i: {"2024-03": 3.0, "2024-04": 4.0} for i in old}
+        self.assertEqual(national.still_waiting_for(saved, old), list(national.FIRST_LOOK))
+        self.assertEqual(national.still_waiting_for(saved, new | {"CPIAUCNS": old["CPIAUCNS"]}), ["cpi"])
+        self.assertEqual(national.still_waiting_for(saved, new), [])
+
+    def test_rejects_a_release_that_is_only_partly_there(self):
+        saved = pd.read_parquet(national.OUT)
+        national.check(saved)
+        late = (saved.measure == "unemployment_rate") & (saved.item == "Men") & (saved.month == saved.month.max())
+        with self.assertRaisesRegex(ValueError, "unemployment_rate"):
+            national.check(saved[~late])
 
 
 class Lines(unittest.TestCase):

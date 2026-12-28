@@ -1,20 +1,23 @@
 """Refresh data/national.parquet. Run from the project folder:  python -m refresh.national
 
-Add --if-new to look at four series first and stop unless one of them has a new month. GitHub does this every
-few minutes on release mornings. The full run, once each weekday, also picks up revisions to earlier months.
+Add --when-complete to stop unless jobs, prices and job openings all have a new month. GitHub does this every
+weekday, so the data is refreshed once a month, and a late release or a failed run is picked up the next weekday.
 
-Each row of SERIES is (measure, group, item, adjusted series ID, unadjusted series ID).
 A new level (states, metro areas, counties) gets its own script like this one that writes
 the same columns; see README.md.
 """
+import json
 import sys
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
 from refresh.fred import fetch
 
 OUT = Path(__file__).resolve().parent.parent / "data" / "national.parquet"
+REFRESHED = OUT.with_suffix(".json")  # the date of the last refresh, shown on the page
 AREA = "United States"
 START = "2006-01"  # one year before the first month shown, for 12-month changes
 
@@ -130,7 +133,12 @@ def check(table):
         values = table.loc[table.measure == measure, "value"].dropna()
         if values.empty or values.min() < low or values.max() > high:
             raise ValueError(f"{measure}: empty, or a value outside {low} to {high}")
-    counts = table.dropna(subset="value").groupby(["measure", "group", "item", "adjusted"]).size()
+    series = table.dropna(subset="value").groupby(["measure", "group", "item", "adjusted"])["month"]
+    # FRED fills in a release over a few minutes. Until it is done, some series of a measure end a month early.
+    partial = [m for m, months in series.max().groupby("measure") if months.nunique() > 1]
+    if partial:
+        raise ValueError("Only part of the newest month has arrived for: " + ", ".join(partial))
+    counts = series.size()
     if counts.min() < 200:
         raise ValueError(f"Too few months: {counts[counts < 200].to_dict()}")
     jobs = table[table.measure == "jobs"].pivot_table(index=["adjusted", "month"], columns="group", values="value", aggfunc="sum")
@@ -149,39 +157,29 @@ def latest_months(table):
     return table.dropna(subset="value").groupby("measure")["month"].max()
 
 
-def new_measures(table, data):
-    """The measures that have a newer month in this download than in the saved table."""
+def still_waiting_for(table, data):
+    """The measures with no newer month in this download than in the saved table."""
     saved = latest_months(table)
     newest = {m: pd.Timestamp(max(month for month, value in data[i].items() if value is not None)) for m, i in FIRST_LOOK.items()}
-    return [m for m, month in newest.items() if month > saved[m]]
+    return [m for m, month in newest.items() if month <= saved[m]]
 
 
-def still_arriving(table):
-    """FRED fills in a release over a few minutes. Until it is done, some series of a measure end a month early."""
-    last = table.dropna(subset="value").groupby(["measure", "group", "item", "adjusted"])["month"].max()
-    return sorted(m for m, months in last.groupby("measure") if months.nunique() > 1)
-
-
-def main(if_new=False):
-    if if_new and OUT.exists():
-        new = new_measures(pd.read_parquet(OUT), fetch(FIRST_LOOK.values()))
-        if not new:
-            print("No new month yet.")
+def main(when_complete=False):
+    if when_complete and OUT.exists():
+        waiting = still_waiting_for(pd.read_parquet(OUT), fetch(FIRST_LOOK.values()))
+        if waiting:
+            print("No refresh yet. Waiting for a new month of: " + ", ".join(waiting))
             return
-        print("New month for: " + ", ".join(new))
     table = build(fetch(i for row in series_list() for i in row[3:] if i))
-    waiting = still_arriving(table)
-    if waiting and if_new:
-        print("Still arriving, so the next run will try again: " + ", ".join(waiting))
-        return
     check(table)
     if OUT.exists() and pd.read_parquet(OUT).equals(table):
         print("No new data.")
         return
     OUT.parent.mkdir(exist_ok=True)
     table.to_parquet(OUT, index=False)
+    REFRESHED.write_text(json.dumps({"refreshed": f"{datetime.now(ZoneInfo('America/New_York')):%Y-%m-%d}"}) + "\n")
     print(f"Updated {OUT.name}: {len(table):,} rows, latest month {table.month.max():%B %Y}")
 
 
 if __name__ == "__main__":
-    main(if_new="--if-new" in sys.argv[1:])
+    main(when_complete="--when-complete" in sys.argv[1:])

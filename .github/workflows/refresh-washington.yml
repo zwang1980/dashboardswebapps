@@ -7,9 +7,6 @@ on:
     - cron: "17 12 * * 1-5"
       timezone: "America/New_York"
   workflow_dispatch:
-  push:
-    branches: [washington]
-    paths: [.github/workflows/refresh-washington.yml]
 
 permissions:
   contents: write

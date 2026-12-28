@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from dashboard import charts, data
-from dashboard.theme import BRAND, ON_BRAND, SERIES, TEXT, TITLE_FONT
+from dashboard.theme import BRAND, ON_BRAND, SERIES, TEXT, TEXT_2, TITLE_FONT
 
 st.set_page_config(page_title="Labor Market Tracker", page_icon=":material/bar_chart:", layout="wide")
 
@@ -159,9 +159,9 @@ st.html("<style>.stMainBlockContainer{padding:4.5rem 2rem 3rem} @media(max-width
         ".st-key-key_figures :is([data-testid=stMetricLabel],[data-testid=stMetricDelta],[data-testid=stMetricLabel] *,[data-testid=stMetricDelta] *)"
         "{white-space:normal;overflow:visible;height:auto}}</style>")
 # The title sits above the filters. Where the left menu is closed, as on phones, the page shows it instead.
-title = (f'<div style="background:{BRAND};color:{ON_BRAND};border-radius:8px;padding:12px;white-space:nowrap;overflow:hidden">'
-         f'<h1 style="margin:0;padding:0;font-size:1.3125rem;line-height:1.2;color:{ON_BRAND};font-family:{TITLE_FONT}">Labor Market Tracker</h1>'
-         f'<p style="margin:4px 0 0;font-size:.8125rem;overflow:hidden;text-overflow:ellipsis">{area_name} jobs, prices and pay</p></div>')
+title = (f'<div style="white-space:nowrap;overflow:hidden">'
+         f'<h1 style="margin:0;padding:0;font-size:1.375rem;line-height:1.2;color:{BRAND};font-family:{TITLE_FONT}">Labor Market Tracker</h1>'
+         f'<p style="margin:4px 0 0;font-size:.875rem;color:{TEXT_2};overflow:hidden;text-overflow:ellipsis">{area_name} jobs, prices and pay</p></div>')
 menu_title.html(title)
 with st.container(key="page_title"):
     st.html(title)

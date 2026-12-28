@@ -1,4 +1,4 @@
-"""AyrHills Labor Market Tracker. Run with:  streamlit run streamlit_app.py"""
+"""Labor Market Tracker. Run with:  streamlit run streamlit_app.py"""
 import re
 
 import pandas as pd
@@ -7,7 +7,7 @@ import streamlit as st
 from dashboard import charts, data
 from dashboard.theme import BRAND, ON_BRAND, SERIES, TEXT, TITLE_FONT
 
-st.set_page_config(page_title="AyrHills Labor Market Tracker", page_icon=":material/bar_chart:", layout="wide")
+st.set_page_config(page_title="Labor Market Tracker", page_icon=":material/bar_chart:", layout="wide")
 
 FIRST = pd.Timestamp("2007-01-01")
 RANGES = {"Last 2 years": 24, "Last 5 years": 60, "Last 10 years": 120, "Since 2007": None, "Custom": None}
@@ -105,6 +105,7 @@ def filters_and_chart(key):
 
 # ---------- Filters that apply to the whole page ----------
 with st.sidebar:
+    menu_title = st.container()
     st.header("Filters", anchor=False)
     levels = data.available_levels()
     level = st.selectbox("Level", levels) if len(levels) > 1 else levels[0]
@@ -135,7 +136,7 @@ with st.sidebar:
 area = data.Area(table, area_name, adjusted)
 
 
-# ---------- Header and key figures ----------
+# ---------- Title and key figures ----------
 st.html(f"<style>[data-testid=stButtonGroup] button{{background:#FFFFFF;color:{TEXT}}} "
         f"[data-testid=stButtonGroup] button[data-selected=true]{{background:{BRAND}!important;border-color:{BRAND}!important;color:{ON_BRAND}!important}} "
         "[data-testid=stButtonGroup] button:disabled{opacity:.45} "
@@ -157,9 +158,17 @@ st.html("<style>.stMainBlockContainer{padding:4.5rem 2rem 3rem} @media(max-width
         ".st-key-key_figures [data-testid=stMetricDelta]{border-radius:8px} "
         ".st-key-key_figures :is([data-testid=stMetricLabel],[data-testid=stMetricDelta],[data-testid=stMetricLabel] *,[data-testid=stMetricDelta] *)"
         "{white-space:normal;overflow:visible;height:auto}}</style>")
-st.html(f"""<div style="background:{BRAND};color:{ON_BRAND};border-radius:12px;padding:20px 24px">
-<h1 style="margin:0;padding:0;font-size:2rem;line-height:1.2;color:{ON_BRAND};font-family:{TITLE_FONT}">AyrHills Labor Market Tracker</h1>
-<p style="margin:6px 0 0;font-size:1rem">{area_name}. Jobs, unemployment, prices and pay from the Bureau of Labor Statistics.</p></div>""")
+# The title sits above the filters. Where the left menu is closed, as on phones, the page shows it instead.
+title = (f'<div style="background:{BRAND};color:{ON_BRAND};border-radius:8px;padding:12px;white-space:nowrap;overflow:hidden">'
+         f'<h1 style="margin:0;padding:0;font-size:1.3125rem;line-height:1.2;color:{ON_BRAND};font-family:{TITLE_FONT}">Labor Market Tracker</h1>'
+         f'<p style="margin:4px 0 0;font-size:.8125rem;overflow:hidden;text-overflow:ellipsis">{area_name} jobs, prices and pay</p></div>')
+menu_title.html(title)
+with st.container(key="page_title"):
+    st.html(title)
+st.html("<style>.stMainBlockContainer :is([data-testid=stLayoutWrapper]:has(>.st-key-page_title),.st-key-page_title){display:none} "
+        ".stApp:has([data-testid=stSidebar][data-collapsed=true]) .stMainBlockContainer "
+        ":is([data-testid=stLayoutWrapper]:has(>.st-key-page_title),.st-key-page_title){display:flex} "
+        "@media(max-width:640px){.stMainBlockContainer :is([data-testid=stLayoutWrapper]:has(>.st-key-page_title),.st-key-page_title){display:flex}}</style>")
 
 figures = []
 

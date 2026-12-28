@@ -7,7 +7,7 @@ from streamlit.proto.Metric_pb2 import Metric
 from streamlit.testing.v1 import AppTest
 
 from dashboard import charts, data
-from refresh import fred
+from refresh import fred, national
 
 
 def monthly(values, start="2025-01-01", name="A"):
@@ -49,6 +49,18 @@ class Calculations(unittest.TestCase):
 
 # Options whose label on screen differs from the value behind it.
 OPTIONS = {"Industry Detail": ["Detailed industry", "Sector"]}
+
+
+class Refresh(unittest.TestCase):
+    def test_looks_for_a_new_month_and_waits_for_a_whole_release(self):
+        measures = pd.concat([rows("Test Area", m, "Total", item, False, [1.0, 2.0, 3.0])
+                              for m in national.FIRST_LOOK for item in ("a", "b")])
+        same = {i: {"2024-02": 2.0, "2024-03": 3.0, "2024-04": None} for i in national.FIRST_LOOK.values()}
+        self.assertEqual(national.new_measures(measures, same), [])
+        self.assertEqual(national.new_measures(measures, same | {"PAYNSA": {"2024-04": 4.0}}), ["jobs"])
+        self.assertEqual(national.still_arriving(measures), [])
+        late = measures[~((measures.measure == "jobs") & (measures.item == "b") & (measures.month == "2024-03-01"))]
+        self.assertEqual(national.still_arriving(late), ["jobs"])
 
 
 class Lines(unittest.TestCase):

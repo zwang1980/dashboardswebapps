@@ -150,8 +150,9 @@ def shades(count):
     return [SHADES[round(i * (len(SHADES) - 1) / max(count - 1, 1))] for i in range(count)]
 
 
-def county_map(shapes, groups, hover, outlined, height=370):
-    """`groups` is each place's group number by map code, `hover` its text, and `outlined` the codes to draw a line around."""
+def county_map(shapes, groups, hover, outlined, names, height=440):
+    """`groups` is each place's group number by map code, `hover` its text, and `outlined` the codes to draw a line around.
+    Places without a figure are gray, with their name from `names`."""
     fig = _figure(height)
     colors = shades(groups.max() + 1)
     steps = [(edge / len(colors), c) for i, c in enumerate(colors) for edge in (i, i + 1)]
@@ -159,17 +160,22 @@ def county_map(shapes, groups, hover, outlined, height=370):
     fig.add_choropleth(locations=groups.index, z=groups, zmin=-0.5, zmax=len(colors) - 0.5, colorscale=steps,
                        marker_line=dict(color=PAGE, width=0.7), customdata=hover.reindex(groups.index),
                        hovertemplate="%{customdata}<extra></extra>", **common)
+    rest = [f["id"] for f in shapes["features"] if f["id"] not in groups.index]
+    if rest:
+        fig.add_choropleth(locations=rest, z=[0] * len(rest), colorscale=[(0, GRID), (1, GRID)], marker_line=dict(color=PAGE, width=0.7),
+                           text=[names[i] for i in rest], hovertemplate="%{text}<br><b>Not published</b><extra></extra>", **common)
     if len(outlined):
         fig.add_choropleth(locations=outlined, z=[0] * len(outlined), colorscale=[(0, "rgba(0,0,0,0)"), (1, "rgba(0,0,0,0)")],
                            marker_line=dict(color=TEXT, width=2), hoverinfo="skip", **common)
     fig.update_geos(visible=False, projection_type="mercator", bgcolor="rgba(0,0,0,0)",
-                    lonaxis_range=[-83.75, -75.15], lataxis_range=[36.45, 39.55])  # the edges of Virginia
+                    lonaxis_range=[-78.45, -76.61], lataxis_range=[37.96, 39.75])  # the edges of the metro area
     fig.update_layout(margin=dict(l=0, r=0, t=0, b=0), hoverlabel_align="left",
                       paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")  # see-through, as it overlaps its neighbors on phones
     return fig
 
 
-def map_legend(labels):
+def map_legend(labels, some_missing=False):
+    keys = list(zip(shades(len(labels)), labels)) + [(GRID, "Not published")] * some_missing
     key = "".join(f'<span style="display:inline-flex;align-items:center;gap:6px"><i style="width:18px;height:14px;border-radius:3px;'
-                  f'background:{color}"></i>{html.escape(label)}</span>' for color, label in zip(shades(len(labels)), labels))
+                  f'background:{color}"></i>{html.escape(label)}</span>' for color, label in keys)
     return f'<div style="display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:{TEXT}">{key}</div>'

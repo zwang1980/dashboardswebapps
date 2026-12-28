@@ -1,4 +1,4 @@
-"""Labor Market Tracker for Virginia. Run with:  streamlit run streamlit_app.py"""
+"""Labor Market Tracker for the Washington metro area. Run with:  streamlit run streamlit_app.py"""
 import sys
 import threading
 from pathlib import Path
@@ -23,10 +23,11 @@ with import_lock():
     from dashboard import charts, data, style
     from dashboard.theme import SERIES
 
-st.set_page_config(page_title="Virginia Labor Market Tracker", page_icon=":material/bar_chart:", layout="wide",
+st.set_page_config(page_title="Washington Metro Labor Market Tracker", page_icon=":material/bar_chart:", layout="wide",
                    initial_sidebar_state=320)  # menu width in pixels, so the title fits on one line
 
 FIRST = pd.Timestamp("2007-01-01")
+METRO, PARTS = "Washington Metro Area", ["District of Columbia", "Suburban Maryland", "Northern Virginia"]
 RANGES = {"Last 2 years": 24, "Last 5 years": 60, "Last 10 years": 120, "Since 2007": None, "Custom": None}
 
 
@@ -77,8 +78,8 @@ def title_case(text):
 
 
 def short(area_name):
-    """A name that fits beside a line: "Richmond" for "Richmond, VA"."""
-    return area_name.split(" (")[0].split("-")[0].split(",")[0] if level == "MSA" else area_name
+    """A name that fits beside a line: "Fairfax County" for "Fairfax County, VA"."""
+    return {METRO: "Metro area", "District of Columbia": "DC"}.get(area_name, area_name.split(",")[0])
 
 
 # ---------- Page pieces ----------
@@ -156,20 +157,15 @@ style.apply()
 with st.sidebar:
     menu_title = st.container()
     st.header("Filters", anchor=False)
-    level = buttons("Level", list(data.LEVELS), "State")
+    level = buttons("Level", list(data.LEVELS), "Metro area")
     table = load(level, data.version(level))
-    if level == "State":
-        area_name = "Virginia"
-        adjusted = st.segmented_control(
-            "Seasonal Adjustment", ["Adjusted", "Not adjusted"], default="Adjusted", required=True,
-            help="Adjusted figures remove patterns that repeat every year, such as holiday hiring, so months can "
-                 "be compared with each other. Unadjusted figures are the actual counts. Metro areas and counties "
-                 "have unadjusted figures only.") == "Adjusted"
-    else:
+    if level == "Metro area":
+        area_name = METRO
+    elif level == "County":
         areas = sorted(table["area"].unique())
-        area_name = st.selectbox({"MSA": "Metro Area", "County": "County or City"}[level], areas,
-                                 index=areas.index(data.largest(table)), key=f"area {level}")
-        adjusted = False
+        area_name = st.selectbox("County or City", areas, index=areas.index(data.largest(table)))
+    else:
+        area_name = buttons("Part of the Metro Area", PARTS, PARTS[0])
     chosen = buttons("Time Range", list(RANGES), "Last 2 years")
     latest = table["month"].max()
     if chosen == "Custom":
@@ -183,10 +179,10 @@ with st.sidebar:
         end = latest
         start = latest - pd.DateOffset(months=RANGES[chosen] - 1) if RANGES[chosen] else FIRST
 
-area = data.Area(table, area_name, adjusted)
-kind = "Seasonally adjusted" if adjusted else "Not seasonally adjusted"
+area = data.Area(table, area_name)
+in_virginia = area_name == "Northern Virginia" or area_name.endswith(", VA")
 
-title = style.title("Labor Market Tracker", "Virginia: state, metro areas and counties")
+title = style.title("Labor Market Tracker", "Washington, DC metro area")
 menu_title.html(title)
 with st.container(key="page_title"):
     st.html(title)
@@ -227,11 +223,13 @@ key_figure("Unemployment Rate", area.one("unemployment_rate"), percent, up_is_go
 key_figure("Unemployment", area.one("unemployed"), people_short, up_is_good=False)
 key_figure("Labor Force", area.one("labor_force"), people_short, up_is_good=True)
 key_figure("Employment", area.one("employed"), people_short, up_is_good=True)
-key_figure("Sales Tax Collections", area.one("sales_tax"), dollars_short, up_is_good=True)
-if level == "MSA":
+if in_virginia:
+    key_figure("Sales Tax Collections", area.one("sales_tax"), dollars_short, up_is_good=True)
+if level != "County":
     key_figure("Average Weekly Hours", area.one("hours"), hours, up_is_good=True)
     house_prices = data.percent_change(area.get("house_prices"), 4)
-    key_figure("House Price Growth", house_prices["Metro"], signed_percent, up_is_good=None, by_quarter=True)
+    if level != "Metro area":
+        key_figure("House Price Growth", house_prices["Area"], signed_percent, up_is_good=None, by_quarter=True)
     key_figure("Job Growth", data.percent_change(area.get("jobs")["All industries"], 12), signed_percent, up_is_good=True)
 
 header_month = figures[0][1]  # the unemployment rate's month; a figure for any other month says so
@@ -248,7 +246,7 @@ with figures_row:
 INDICATORS = {"Unemployment rate": ("unemployment_rate", percent, "%.1f%%"), "Unemployment": ("unemployed", people, "localized"),
               "Labor force": ("labor_force", people, "localized"), "Employment": ("employed", people, "localized"),
               "Sales tax collections": ("sales_tax", dollars, "dollar")}
-st.header("Virginia Map", anchor=False)
+st.header("Metro Area Map", anchor=False)
 filters, chart = filters_and_chart("map")
 with filters:
     indicator = buttons("Shade Counties By", list(INDICATORS), "Unemployment rate")
@@ -260,19 +258,19 @@ map_month = counties["month"].max()
 values = counties[counties["month"] == map_month].set_index("area")["value"]
 with chart.container(border=True):
     st.subheader(f"{title_case(indicator)} by County and City", anchor=False)
-    outlined = places.loc[(places["metro_name"] if level == "MSA" else places["name"]) == area_name, "fips"]
-    note = f"{map_month:%B %Y}. Each shade covers about a fifth of Virginia's 133 counties and cities."
-    if measure != "sales_tax":
-        note += " Not seasonally adjusted."
+    outlined = places.loc[(places["part"] if level == "DC, MD and VA" else places["name"]) == area_name, "fips"]
+    note = f"{map_month:%B %Y}. Each shade covers about a fifth of the {len(values)} {'Virginia ' if measure == 'sales_tax' else ''}counties and cities."
+    note += " The local 1% sales tax, by month of sale." if measure == "sales_tax" else " Not seasonally adjusted."
     if len(outlined):
         note += f" {short(area_name)} is outlined."
     st.caption(note)
     groups = data.shade_groups(values)
     ranges = [values[groups == g] for g in sorted(groups.unique())]
-    st.html(charts.map_legend([text(r.min()) if r.min() == r.max() else f"{text(r.min())} to {text(r.max())}" for r in ranges]))
+    st.html(charts.map_legend([text(r.min()) if r.min() == r.max() else f"{text(r.min())} to {text(r.max())}" for r in ranges],
+                             len(values) < len(places)))
     codes = places.set_index("name")["fips"]
     hover = pd.Series({codes[name]: f"{name}<br><b>{text(value)}</b>" for name, value in values.items()})
-    show(charts.county_map(shapes, groups.rename(codes), hover, outlined), "map",
+    show(charts.county_map(shapes, groups.rename(codes), hover, outlined, places.set_index("fips")["name"]), "map",
          values.sort_values(ascending=False).to_frame(title_case(indicator)).rename_axis("County or City"), column_format)
 
 
@@ -281,10 +279,11 @@ st.header("Labor Force", anchor=False)
 filters, chart = filters_and_chart("labor")
 with filters:
     view = buttons("Show Counts As", ["Total", "Monthly change", "12-month change"], "Total")
-    with_state = level != "State" and st.segmented_control("Compare Rate With Virginia", ["On", "Off"], default="On", required=True) == "On"
+    compared = st.segmented_control("Compare DC, MD and VA Rates" if level == "Metro area" else "Compare Rate With Metro Area", ["On", "Off"],
+                                    default="On", required=True) == "On"
 
-COUNTS = {"unemployed": ("Unemployment", "People without a job who are looking for one."),
-          "labor_force": ("Labor Force", "People who are working or looking for work."),
+COUNTS = {"unemployed": ("Unemployment", "Residents without a job who are looking for one."),
+          "labor_force": ("Labor Force", "Residents who are working or looking for work."),
           "employed": ("Employment", "People who live here and have a job, wherever they work.")}
 
 
@@ -292,11 +291,11 @@ def labor_count(measure):
     name, note = COUNTS[measure]
     series = area.one(measure)
     if view == "Total":
-        count_section(name, f"{note} {kind}.", series, measure)
+        count_section(name, f"{note} Not seasonally adjusted.", series, measure)
     else:
         periods = 1 if view == "Monthly change" else 12
         since = "the month before" if periods == 1 else "the same month a year earlier"
-        count_section(f"{name}: {view.replace('change', 'Change')}", f"Change since {since}. {kind}.",
+        count_section(f"{name}: {view.replace('change', 'Change')}", f"Change since {since}. Not seasonally adjusted.",
                       data.change(series, periods), measure, signed, True)
 
 
@@ -304,10 +303,11 @@ with chart:
     top, bottom = st.columns(2), st.columns(2)
     with top[0]:
         rates = area.one("unemployment_rate").rename(short(area_name)).to_frame()
-        if with_state:
-            state = data.Area(load("State", data.version("State")), "Virginia", adjusted)
-            rates["Virginia"] = state.one("unemployment_rate")
-        line_section("Unemployment Rate", f"Share of the labor force that has no job. {kind}.", rates, "unemployment_rate")
+        if compared:
+            other_level, others = ("DC, MD and VA", PARTS) if level == "Metro area" else ("Metro area", [METRO])
+            for other in others:
+                rates[short(other)] = data.Area(load(other_level, data.version(other_level)), other).one("unemployment_rate")
+        line_section("Unemployment Rate", "Share of the labor force that has no job. Not seasonally adjusted.", rates, "unemployment_rate")
     with top[1]:
         labor_count("unemployed")
     with bottom[0]:
@@ -318,42 +318,55 @@ with chart:
 
 # ---------- Sales tax ----------
 st.header("Sales Tax Collections", anchor=False)
-filters, chart = filters_and_chart("sales_tax")
-with filters:
-    view = buttons("Show", ["Collections", "12-month change (%)"], "Collections")
-tax = area.one("sales_tax")
-about = {"State": "The local 1% sales tax, added up over every county and city in Virginia.",
-         "MSA": "The local 1% sales tax, added up over the metro area's Virginia counties and cities.",
-         "County": "The local 1% sales tax. Collections can jump or drop when the state corrects earlier payments."}[level]
-with chart:
-    if view == "Collections":
-        count_section("Local Sales Tax Collections", f"{about} By month of sale. Not seasonally adjusted.", tax, "sales_tax",
-                      dollars, prefix="$", column_format="dollar")
-    else:
-        line_section("Local Sales Tax Collections: 12-Month Change", f"{about} Change from the same month a year earlier.",
-                     data.percent_change(tax, 12).rename(short(area_name)).to_frame(), "sales_tax")
+NO_TAX = "DC and Maryland don't publish monthly sales tax for each place as data files, so only the Virginia side has figures."
+if level != "Metro area" and not in_virginia:
+    st.info(NO_TAX.replace("DC and Maryland don't", "DC, Maryland and West Virginia don't") if area_name.endswith(", WV") else NO_TAX)
+else:
+    filters, chart = filters_and_chart("sales_tax")
+    with filters:
+        view = buttons("Show", ["Collections", "12-month change (%)"], "Collections")
+    # The whole metro area has no total, so its page shows the Virginia side and says so
+    tax_area = data.Area(load("DC, MD and VA", data.version("DC, MD and VA")), "Northern Virginia") if level == "Metro area" else area
+    tax = tax_area.one("sales_tax")
+    where = "Northern Virginia Sales Tax Collections" if level == "Metro area" else "Local Sales Tax Collections"
+    about = ("The local 1% sales tax. Collections can jump or drop when the state corrects earlier payments." if level == "County" else
+             "The local 1% sales tax, added up over Northern Virginia's counties and cities.")
+    if level == "Metro area":
+        about = f"{NO_TAX} {about}"
+    with chart:
+        if view == "Collections":
+            count_section(where, f"{about} By month of sale. Not seasonally adjusted.", tax, "sales_tax",
+                          dollars, prefix="$", column_format="dollar")
+        else:
+            line_section(f"{where}: 12-Month Change", f"{about} Change from the same month a year earlier.",
+                         data.percent_change(tax, 12).rename(short(tax_area.name)).to_frame(), "sales_tax")
 
 
-# ---------- Metro areas only ----------
-if level == "MSA":
+# ---------- Not published for counties ----------
+if level != "County":
+    in_maryland = area_name == "Suburban Maryland"
+    two_counties = " Montgomery and Frederick counties only, because no figure covers just the Maryland side." if in_maryland else ""
     st.header("Hours and House Prices", anchor=False)
     left, right = st.columns(2)
     with left:
-        line_section("Average Weekly Hours", "Paid hours per week, all employees of private businesses. Not seasonally adjusted.",
+        line_section("Average Weekly Hours", f"Paid hours per week, all employees of private businesses. Not seasonally adjusted.{two_counties}",
                      area.one("hours").rename(short(area_name)).to_frame(), "hours", unit=" hours")
     with right:
-        line_section("House Price Index: Year over Year", "Change from the same quarter a year earlier. Not seasonally adjusted.",
-                     house_prices[["Metro", "United States"]].rename(columns={"Metro": short(area_name)}), "house_prices")
+        line_section("House Price Index: Year over Year", f"Change from the same quarter a year earlier. Not seasonally adjusted.{two_counties}"
+                     + (" No index covers the whole metro area, so its three parts are shown. Suburban Maryland is Montgomery and "
+                        "Frederick counties only." if level == "Metro area" else ""),
+                     house_prices[[*(PARTS if level == "Metro area" else ["Area"]), "United States"]].rename(
+                         columns={"Area": short(area_name), PARTS[0]: short(PARTS[0])}), "house_prices")
 
 
 # ---------- Industries ----------
-jobs_data = data.Jobs(area, level, load_industries(data.version("industries.parquet")))
+jobs_data = data.Jobs(area, load_industries(data.version("industries.parquet")))
 
 
 def source_note(wide):
     if wide.attrs["quarterly"]:
         return "From the quarterly count of jobs, which comes out about five months later. Not seasonally adjusted."
-    return ("Seasonally adjusted." if wide.attrs["adjusted"] else "Not seasonally adjusted.")
+    return "Not seasonally adjusted."
 
 
 def hidden_note(count):
@@ -395,9 +408,8 @@ with filters:
     ranking = buttons("Rank By", data.RANKINGS, data.RANKINGS[0])
     spans = {"12 months": 12, "5 years": 60}
     span_name = buttons("Change Over", list(spans), "12 months", disabled=ranking == data.RANKINGS[0])
-    details = jobs_data.groups()
-    detail = details[0] if len(details) == 1 else buttons(
-        "Industry Detail", details, details[0], format_func={"Detailed industry": "Detailed", "Sector": "Major sectors"}.get)
+    detail = buttons(
+        "Industry Detail", ["Detailed industry", "Sector"], "Detailed industry", format_func={"Detailed industry": "Detailed", "Sector": "Major sectors"}.get)
 jobs = jobs_data.get(detail)
 month, values = data.top10(jobs, ranking, spans[span_name], end) if jobs.loc[:end].notna().any(axis=None) else (None, [])
 with chart.container(border=True):
@@ -420,15 +432,12 @@ with chart.container(border=True):
              "%.1f%%" if is_percent else "localized")
 
 
-notes = {"State": "",
-         "MSA": " Northern Virginia is the Virginia side of the Washington metro area. Kingsport-Bristol is left out because it is "
-                "mostly in Tennessee. Virginia Beach and Winchester include a few North Carolina and West Virginia counties, and "
-                "Northern Virginia includes one in West Virginia, except in the sales tax figures.",
-         "County": " Virginia's independent cities are separate from its counties, so both are listed."}[level]
 st.caption(
     "Sources: US Bureau of Labor Statistics (labor force, hours and jobs), "
     "[Virginia Department of Taxation](https://data.virginia.gov/organization/department-of-taxation) (sales tax)"
-    + (", [Federal Housing Finance Agency](https://www.fhfa.gov/data/hpi) (house prices, all-transactions index)" if level == "MSA" else "")
+    + (", [Federal Housing Finance Agency](https://www.fhfa.gov/data/hpi) (house prices, all-transactions index)" if level != "County" else "")
     + ". This dashboard is not affiliated with these agencies. The latest month is preliminary and gets revised. BLS has no "
     "October 2025 labor force figures because of the federal government shutdown, so there is a gap there, and at October 2026 "
-    "for 12-month changes." + notes)
+    "for 12-month changes. The metro area is DC, four Maryland counties, 17 Virginia counties and cities, and Jefferson County, "
+    "West Virginia. BLS counts Jefferson County with Northern Virginia; the sales tax figures leave it out. Suburban Maryland's labor "
+    "force is its four counties added up, and its jobs are the metro area minus DC and Northern Virginia, so small industries are approximate.")

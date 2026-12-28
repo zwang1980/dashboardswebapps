@@ -1,6 +1,7 @@
 """Load a level's data file and work out changes.
 
-Every level uses the same columns: area, measure, group, item, adjusted, month, value.
+Every level uses the same columns: area, measure, group, item, month, value. Nothing is seasonally adjusted, because BLS
+publishes the metro area, its parts and its counties that way.
 """
 import json
 from pathlib import Path
@@ -8,7 +9,7 @@ from pathlib import Path
 import pandas as pd
 
 DATA = Path(__file__).resolve().parent.parent / "data"
-LEVELS = {"State": "state.parquet", "MSA": "metro.parquet", "County": "county.parquet"}
+LEVELS = {"Metro area": "metro.parquet", "DC, MD and VA": "part.parquet", "County": "county.parquet"}
 QUARTERLY = {"house_prices"}
 
 
@@ -17,12 +18,12 @@ def load(level):
 
 
 def load_industries():
-    """Jobs by industry from the quarterly count, for every level. Hidden figures are empty."""
+    """Jobs by industry from the quarterly count, for counties and cities. Hidden figures are empty."""
     return pd.read_parquet(DATA / "industries.parquet")
 
 
 def load_map():
-    """The outline of every county and city, and a table with each one's code, name and metro area."""
+    """The outline of every county and city, and a table with each one's code, name and part of the metro area."""
     return json.loads((DATA / "map.json").read_text()), pd.read_csv(DATA / "localities.csv", dtype=str)
 
 
@@ -43,24 +44,20 @@ def largest(table):
 
 
 class Area:
-    """One area's data, seen through the seasonal adjustment choice."""
+    """One area's data."""
 
-    def __init__(self, table, name, adjusted=False):
-        self.name, self.adjusted = name, adjusted
+    def __init__(self, table, name):
+        self.name = name
         self.table = table[table["area"] == name]
 
     def has(self, measure):
         return bool((self.table["measure"] == measure).any())
 
     def get(self, measure, group="Total"):
-        """Months down, items across. Falls back to the other kind when only one is published."""
+        """Months down, items across."""
         t = self.table[(self.table["measure"] == measure) & (self.table["group"] == group)]
-        kinds = set(t["adjusted"])
-        used = self.adjusted if self.adjusted in kinds else not self.adjusted
-        wide = t[t["adjusted"] == used].pivot(index="month", columns="item", values="value")
-        wide = wide.asfreq("QS" if measure in QUARTERLY else "MS")  # missing months stay as gaps instead of being bridged
-        wide.attrs["adjusted"] = used
-        return wide
+        wide = t.pivot(index="month", columns="item", values="value")
+        return wide.asfreq("QS" if measure in QUARTERLY else "MS")  # missing months stay as gaps instead of being bridged
 
     def one(self, measure):
         """A measure with a single item, as one column."""
@@ -68,33 +65,22 @@ class Area:
 
 
 class Jobs:
-    """An area's jobs by industry, from the best source there is.
+    """An area's jobs by industry. The monthly survey covers the metro area and its parts and is current. Counties and
+    cities come from the quarterly count, which is about five months behind."""
 
-    The monthly survey covers the state and the larger metro areas and is current. Everything else comes from the
-    quarterly count, which is about five months behind: all counties, the smaller metro areas, and detailed industries.
-    """
-
-    def __init__(self, area, level, industries):
-        self.area = area
-        self.count = industries[(industries["area"] == area.name) & (industries["level"] == {"MSA": "metro"}.get(level, level.lower()))]
-        self.surveyed = bool(((area.table["measure"] == "jobs") & (area.table["group"] == "Sector")).any())
+    def __init__(self, area, industries):
+        self.area, self.quarterly = area, not area.has("jobs")
+        self.count = industries[industries["area"] == area.name]
 
     def get(self, group):
-        """Months down, industries across. `attrs` says whether it is adjusted and whether it is the quarterly count."""
-        table = self.area.table
-        if self.surveyed and bool(((table["measure"] == "jobs") & (table["group"] == group)).any()):
+        """Months down, industries across. `attrs` says whether it is the quarterly count."""
+        if self.quarterly:
+            t = self.count[self.count["group"] == group]
+            wide = t.pivot(index="month", columns="item", values="value").astype(float).asfreq("MS")
+        else:
             wide = self.area.get("jobs", group)
-            wide.attrs["quarterly"] = False
-            return wide
-        t = self.count[self.count["group"] == group]
-        wide = t.pivot(index="month", columns="item", values="value").astype(float).asfreq("MS")
-        wide.attrs.update(adjusted=False, quarterly=True)
+        wide.attrs["quarterly"] = self.quarterly
         return wide
-
-    def groups(self):
-        """The levels of detail there are, most detailed first."""
-        there = set(self.count["group"]) | set(self.area.table.loc[self.area.table["measure"] == "jobs", "group"])
-        return [g for g in ("Detailed industry", "Sector") if g in there]
 
 
 RANKINGS = ["Most jobs", "Most jobs added", "Most jobs lost", "Fastest growing (%)", "Fastest shrinking (%)"]

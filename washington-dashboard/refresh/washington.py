@@ -46,6 +46,9 @@ SPLITS = {
     "70": {"7071": "Arts, entertainment and recreation", "7072": "Hotels and restaurants"},
     "90": {"9091": "Federal government", "9092": "State government", "9093": "Local government"},
 }
+# Not published for DC, but it is what the rest of the sector leaves. DC has no state government.
+DC_REST = {"6055": ("60", ["6054", "6056"]), "9093": ("90", ["9091"])}
+DC_NONE = {"9092"}
 # Used for the top 10. Adds up to all jobs too.
 DETAILED = {k: v for code, name in SECTORS.items() for k, v in SPLITS.get(code, {code: name}).items()}
 
@@ -70,7 +73,22 @@ def bls_series():
         level = "metro" if area == METRO else "part"
         rows.append((level, area, "jobs", "Total", "All industries", 1000, f"{i}0000000001"))
         rows += [(level, area, "jobs", group, item, 1000, f"{i}{code:0<8}01")
-                 for group, items in (("Sector", SECTORS), ("Detailed industry", DETAILED)) for code, item in items.items()]
+                 for group, items in (("Sector", SECTORS), ("Detailed industry", DETAILED)) for code, item in items.items()
+                 if area != DC or code not in DC_REST.keys() | DC_NONE]
+    return rows
+
+
+def rest_of_dc(series):
+    """[(level, area, measure, group, item, month, jobs)] for the industries in DC_REST and DC_NONE"""
+    def one(code):
+        return series[f"{CES[DC]}{code:0<8}01"]
+    rows = []
+    for code, (sector, others) in DC_REST.items():
+        for month, value in one(sector).items():
+            parts = [one(other).get(month) for other in others]
+            if value is not None and None not in parts:
+                rows.append(("part", DC, "jobs", "Detailed industry", DETAILED[code], month, round((value - sum(parts)) * 1000, 1)))
+    rows += [("part", DC, "jobs", "Detailed industry", DETAILED[code], month, 0.0) for code in DC_NONE for month in one("90")]
     return rows
 
 
@@ -95,6 +113,7 @@ def build(series, tax, prices):
     """{level: table}"""
     rows = [(level, area, measure, group, item, month, None if value is None else round(value * scale, 1))
             for level, area, measure, group, item, scale, i in bls_series() for month, value in series[i].items()]
+    rows += rest_of_dc(series)
     names = {p.fips[2:]: p.name for p in localities().itertuples() if p.fips.startswith("51")}
     rows += [("county", names[fips], "sales_tax", "Total", "Total", month, round(value, 2))
              for fips, months in tax.items() for month, value in months.items()]

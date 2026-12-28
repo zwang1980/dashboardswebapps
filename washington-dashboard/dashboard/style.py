@@ -43,9 +43,6 @@ def apply():
             f"{OPTIONS} [aria-selected=true] [data-item-hl]{{background:{BRAND}!important}} "
             f"{OPTIONS} [aria-selected=true] [data-item-hl],{OPTIONS} [aria-selected=true] [data-item-hl] *{{color:{ON_BRAND}!important}}</style>")
     st.html("<style>.st-key-key_figures [data-testid=stMetricValue]{font-size:1.75rem}</style>")
-    # The map is wide and low, so on phones it would sit in the middle of a tall empty box
-    st.html("<style>@media(max-width:640px){.st-key-map{margin:-90px 0;position:relative;z-index:0} "
-            "[data-testid=stExpander]{position:relative;z-index:1}}</style>")
     # The title sits above the filters. Where the left menu is closed, as on phones, the page shows it instead.
     st.html("<style>.stMainBlockContainer :is([data-testid=stLayoutWrapper]:has(>.st-key-page_title),.st-key-page_title){display:none} "
             ".stApp:has([data-testid=stSidebar][data-collapsed=true]) .stMainBlockContainer "
@@ -54,8 +51,8 @@ def apply():
 
 
 def key_figure_columns(count):
-    """Key figures: all in one row up to five, otherwise four across. Two across where the page is narrower than 700px."""
-    across = count if count <= 5 else 4
+    """Key figures: all in one row up to five, three across for six, otherwise four. Two across where the page is narrower than 700px."""
+    across = count if count <= 5 else 3 if count == 6 else 4
     wide = f"calc({100 / across}% - {12 * (across - 1) / across}px)"
     st.html("<style>.st-key-key_figures{display:grid;gap:12px;"
             f"grid-template-columns:repeat(auto-fill,minmax(clamp({wide},(700px - 100%)*999,50% - 6px),1fr))}}</style>")

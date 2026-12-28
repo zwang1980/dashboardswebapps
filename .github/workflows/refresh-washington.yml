@@ -1,0 +1,51 @@
+name: Refresh Washington data
+
+on:
+  schedule:
+    # The data is refreshed once a month, when the metro and county figures all have a new month.
+    # Each weekday this takes a quick look and stops if any of them is still to come.
+    - cron: "17 12 * * 1-5"
+      timezone: "America/New_York"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-washington
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: washington-dashboard
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: washington-dashboard/requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Get new data
+        env:
+          BLS_API_KEY: ${{ secrets.BLS_API_KEY }}
+        run: python -m refresh.washington ${{ github.event_name == 'schedule' && '--when-complete' || '' }}
+      - name: See whether anything changed
+        id: data
+        run: git diff --quiet -- data && echo "changed=no" >> "$GITHUB_OUTPUT" || echo "changed=yes" >> "$GITHUB_OUTPUT"
+      - name: Test the dashboard with the new data
+        if: steps.data.outputs.changed == 'yes' || github.event_name != 'schedule'
+        run: python -m unittest
+      - name: Save new data
+        run: |
+          git add data
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Refresh Washington data"
+            git pull --rebase origin "$GITHUB_REF_NAME"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi

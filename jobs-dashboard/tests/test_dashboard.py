@@ -68,7 +68,7 @@ class App(unittest.TestCase):
         for adjusted in (True, False):
             for kind, label in filters:
                 app = self.run_app()
-                self.widget(app, "toggle", "Seasonally adjusted").set_value(adjusted).run()
+                self.widget(app, "button_group", "Seasonal adjustment").set_value("Adjusted" if adjusted else "Not adjusted").run()
                 for option in OPTIONS.get(label) or self.widget(app, kind, label).options:
                     self.widget(app, kind, label).set_value(option).run()
                     self.assertFalse(app.exception, f"{label}: {option}, adjusted={adjusted}")
@@ -94,7 +94,6 @@ class App(unittest.TestCase):
             st.cache_data.clear()
         self.assertEqual(self.widget(app, "selectbox", "Area").options, ["Adams County", "Brown County"])
         self.assertEqual([b.label for b in app.button_group], ["Time range"])
-        self.assertEqual(len(app.toggle), 0)
         self.assertEqual({h.value for h in app.header}, {"Filters", "Unemployment"})
 
 

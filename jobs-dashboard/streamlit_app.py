@@ -84,8 +84,14 @@ def count_section(title, note, series, key, is_change=False):
 
 
 def buttons(label, options, default, **options_for_streamlit):
-    """A row of buttons where one is always selected. Lists too long for buttons use st.selectbox instead."""
+    """A column of buttons where one is always selected. Lists too long for buttons use st.selectbox instead."""
     return st.pills(label, options, default=default, required=True, **options_for_streamlit)
+
+
+def filters_and_chart(key):
+    """Two places side by side: a narrow one for a section's filters, and the rest for its chart. They stack on phones."""
+    left, right = st.columns([1, 4], gap="medium")
+    return left.container(key=f"filters_{key}"), right
 
 
 # ---------- Filters that apply to the whole page ----------
@@ -97,10 +103,10 @@ with st.sidebar:
     areas = sorted(table["area"].unique())
     area_name = st.selectbox("Area", areas) if len(areas) > 1 else areas[0]
     if table.loc[table["area"] == area_name, "adjusted"].nunique() > 1:
-        adjusted = st.toggle(
-            "Seasonally adjusted", value=True,
+        adjusted = st.segmented_control(
+            "Seasonal adjustment", ["Adjusted", "Not adjusted"], default="Adjusted", required=True,
             help="Adjusted figures remove patterns that repeat every year, such as holiday hiring, so months can "
-                 "be compared with each other. Switch this off to see the actual counts.")
+                 "be compared with each other. Unadjusted figures are the actual counts.") == "Adjusted"
     else:
         adjusted = bool(table.loc[table["area"] == area_name, "adjusted"].iloc[0])
     chosen = buttons("Time range", list(RANGES), "Last 5 years")
@@ -123,7 +129,17 @@ area = data.Area(table, area_name, adjusted)
 # ---------- Header and key figures ----------
 st.html(f"<style>[data-testid=stButtonGroup] button{{background:#FFFFFF;color:{TEXT}}} "
         f"[data-testid=stButtonGroup] button[data-selected=true]{{background:{BRAND}!important;border-color:{BRAND}!important;color:{TEXT}!important}} "
-        "[data-testid=stButtonGroup] button:disabled{opacity:.45}</style>")
+        "[data-testid=stButtonGroup] button:disabled{opacity:.45} "
+        # Filter buttons: one per row, lined up on the left
+        "[data-testid=stButtonGroup]>div:has(>[data-variant=pills]){flex-direction:column;align-items:stretch;width:168px;min-width:168px;gap:6px} "
+        "[data-testid=stButtonGroup] button[data-variant=pills]{border-radius:5px;justify-content:flex-start;max-width:none} "
+        "[data-testid=stButtonGroup] button[data-variant=pills]>div{justify-content:flex-start} "
+        # Two-part button: one shape with rounded outer corners
+        "[data-testid=stButtonGroup] button:not([data-variant=pills]):first-child{border-radius:5px 0 0 5px} "
+        "[data-testid=stButtonGroup] button:not([data-variant=pills]):last-child{border-radius:0 5px 5px 0} "
+        # Filters keep one width beside every chart
+        "@media(min-width:641px){[data-testid=stColumn]:has([class*=st-key-filters_]){flex:0 0 176px;min-width:176px} "
+        "[data-testid=stColumn]:has([class*=st-key-filters_])+[data-testid=stColumn]{flex:1 1 0;min-width:0}}</style>")
 st.html("<style>.stMainBlockContainer{padding:4.5rem 2rem 3rem} @media(max-width:640px){.stMainBlockContainer{padding:4.5rem 1rem 2rem} "
         ".st-key-key_figures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem} "
         ".st-key-key_figures>*{width:100%!important;min-width:0} "
@@ -177,30 +193,33 @@ if area.has("jobs"):
     choices = {name: "Total" for name in area.get("jobs", "Total").columns}
     if "Sector" in groups:
         choices |= {name: "Sector" for name in area.get("jobs", "Sector").columns}
-    with st.container(horizontal=True, gap="medium"):
-        industry = st.selectbox("Industry", list(choices), width=320)
+    filters, chart = filters_and_chart("jobs")
+    with filters:
+        industry = st.selectbox("Industry", list(choices))
         view = buttons("Show", ["Monthly change", "12-month change", "Total jobs"], "Monthly change")
     jobs = area.get("jobs", choices[industry])
     series = jobs[industry]
-    if view == "Total jobs":
-        count_section(f"Total jobs: {industry}", f"Number of jobs each month. {kind(jobs)}.", series, "jobs")
-    else:
-        span = 1 if view == "Monthly change" else 12
-        note = "Jobs added or lost since the month before." if span == 1 else "Jobs added or lost since the same month a year earlier."
-        count_section(f"{view} in jobs: {industry}", f"{note} {kind(jobs)}.", data.change(series, span), "jobs", True)
+    with chart:
+        if view == "Total jobs":
+            count_section(f"Total jobs: {industry}", f"Number of jobs each month. {kind(jobs)}.", series, "jobs")
+        else:
+            span = 1 if view == "Monthly change" else 12
+            note = "Jobs added or lost since the month before." if span == 1 else "Jobs added or lost since the same month a year earlier."
+            count_section(f"{view} in jobs: {industry}", f"{note} {kind(jobs)}.", data.change(series, span), "jobs", True)
 
     details = [g for g in ("Detailed industry", "Sector") if g in groups]
     if details:
         st.header("Top 10 industries", anchor=False)
         spans = {"1 month": 1, "12 months": 12, "5 years": 60}
-        ranking = buttons("Rank by", list(data.RANKINGS), "Most jobs added")
-        with st.container(horizontal=True, gap="medium"):
+        filters, chart = filters_and_chart("top10")
+        with filters:
+            ranking = buttons("Rank by", list(data.RANKINGS), "Most jobs added")
             span_name = buttons("Change over", list(spans), "12 months", disabled=ranking == "Largest employers")
             detail = buttons("Industry detail", details, details[0],
                              format_func={"Detailed industry": "Detailed", "Sector": "Major sectors"}.get)
         jobs = area.get("jobs", detail)
         month, values = data.top10(jobs, ranking, spans[span_name], end)
-        with st.container(border=True):
+        with chart.container(border=True):
             st.subheader(ranking, anchor=False)
             when = f"In {month:%B %Y}" if ranking == "Largest employers" else f"Change over the {span_name} to {month:%B %Y}".replace("the 1 month", "the month")
             few = f" Only {len(values)} qualify." if 0 < len(values) < 10 else ""
@@ -219,17 +238,20 @@ if area.has("unemployment_rate"):
     st.header("Unemployment", anchor=False)
     groups = area.groups("unemployment_rate")
     order = [g for g in ("Everyone", "Sex", "Age", "Race or ethnicity", "Education (age 25+)") if g in groups]
-    group = buttons("Break down by", order, order[0]) if len(order) > 1 else order[0]
+    filters, chart = filters_and_chart("unemployment") if len(order) > 1 else (st.container(), st.container())
+    with filters:
+        group = buttons("Break down by", order, order[0]) if len(order) > 1 else order[0]
     rates = area.get("unemployment_rate", group)
     items = list(table.loc[(table["measure"] == "unemployment_rate") & (table["group"] == group), "item"].unique())
     if group.startswith("Education"):
         items = ["No diploma", "High school", "Some college", "Bachelor's or higher"]
     colors = dict(zip(items, SERIES))
     if len(items) > 1:
-        picked = st.pills("Groups to show", items, selection_mode="multi", default=items, key=f"groups {group}")
+        picked = filters.pills("Groups to show", items, selection_mode="multi", default=items, key=f"groups {group}")
         items = [i for i in items if i in picked] or items
-    rate_section("Unemployment rate", f"Share of people working or looking for work who have no job. {kind(rates)}.",
-                 rates[items], colors, "unemployment")
+    with chart:
+        rate_section("Unemployment rate", f"Share of people working or looking for work who have no job. {kind(rates)}.",
+                     rates[items], colors, "unemployment")
 
     pair = [m for m in ("unemployed", "openings") if area.has(m)]
     text = {"unemployed": ("Unemployed people", "People without a job who are looking for one."),

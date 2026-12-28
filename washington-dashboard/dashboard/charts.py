@@ -55,13 +55,13 @@ def clip_limit(series):
     return nice_ceiling(usual * 1.2) if usual > 0 and size.max() > 4 * usual else None
 
 
-def count_bars(series, hover, clip=None, height=320, prefix=""):
+def count_bars(series, hover, clip=None, height=320):
     fig = _figure(height, bargap=0.25 if len(series) < 80 else 0.12)
     fig.add_bar(x=series.index, y=series, marker=dict(color=SERIES[0], line_width=0,
                 cornerradius=4 if len(series) < 80 else 0),
                 customdata=[hover(v) for v in series], hovertemplate="%{x|%B %Y}<br><b>%{customdata}</b><extra></extra>")
     fig.update_xaxes(**_date_axis(series.index))
-    fig.update_yaxes(tickformat="~s", tickprefix=prefix, rangemode="tozero", nticks=6)
+    fig.update_yaxes(tickformat="~s", rangemode="tozero", nticks=6)
     if clip:
         low = -clip if series.min() < 0 else 0
         fig.update_yaxes(range=[low, clip])
@@ -150,9 +150,8 @@ def shades(count):
     return [SHADES[round(i * (len(SHADES) - 1) / max(count - 1, 1))] for i in range(count)]
 
 
-def county_map(shapes, groups, hover, outlined, names, height=440):
-    """`groups` is each place's group number by map code, `hover` its text, and `outlined` the codes to draw a line around.
-    Places without a figure are gray, with their name from `names`."""
+def county_map(shapes, groups, hover, outlined, height=440):
+    """`groups` is each place's group number by map code, `hover` its text, and `outlined` the codes to draw a line around."""
     fig = _figure(height)
     colors = shades(groups.max() + 1)
     steps = [(edge / len(colors), c) for i, c in enumerate(colors) for edge in (i, i + 1)]
@@ -160,10 +159,6 @@ def county_map(shapes, groups, hover, outlined, names, height=440):
     fig.add_choropleth(locations=groups.index, z=groups, zmin=-0.5, zmax=len(colors) - 0.5, colorscale=steps,
                        marker_line=dict(color=PAGE, width=0.7), customdata=hover.reindex(groups.index),
                        hovertemplate="%{customdata}<extra></extra>", **common)
-    rest = [f["id"] for f in shapes["features"] if f["id"] not in groups.index]
-    if rest:
-        fig.add_choropleth(locations=rest, z=[0] * len(rest), colorscale=[(0, GRID), (1, GRID)], marker_line=dict(color=PAGE, width=0.7),
-                           text=[names[i] for i in rest], hovertemplate="%{text}<br><b>Not published</b><extra></extra>", **common)
     if len(outlined):
         fig.add_choropleth(locations=outlined, z=[0] * len(outlined), colorscale=[(0, "rgba(0,0,0,0)"), (1, "rgba(0,0,0,0)")],
                            marker_line=dict(color=TEXT, width=2), hoverinfo="skip", **common)
@@ -174,8 +169,7 @@ def county_map(shapes, groups, hover, outlined, names, height=440):
     return fig
 
 
-def map_legend(labels, some_missing=False):
-    keys = list(zip(shades(len(labels)), labels)) + [(GRID, "Not published")] * some_missing
+def map_legend(labels):
     key = "".join(f'<span style="display:inline-flex;align-items:center;gap:6px"><i style="width:18px;height:14px;border-radius:3px;'
-                  f'background:{color}"></i>{html.escape(label)}</span>' for color, label in keys)
+                  f'background:{color}"></i>{html.escape(label)}</span>' for color, label in zip(shades(len(labels)), labels))
     return f'<div style="display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:{TEXT}">{key}</div>'

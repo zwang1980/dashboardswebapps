@@ -2,11 +2,14 @@ name: Refresh Washington data
 
 on:
   schedule:
-    # The data is refreshed once a month, when the metro and county figures and Virginia sales tax all have a new month.
+    # The data is refreshed once a month, when the metro and county figures all have a new month.
     # Each weekday this takes a quick look and stops if any of them is still to come.
     - cron: "17 12 * * 1-5"
       timezone: "America/New_York"
   workflow_dispatch:
+  push:
+    branches: [washington]
+    paths: [.github/workflows/refresh-washington.yml]
 
 permissions:
   contents: write

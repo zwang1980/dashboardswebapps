@@ -1,12 +1,11 @@
 """Run from this folder:  python -m unittest"""
 import unittest
-from unittest import mock
 
 import pandas as pd
 from streamlit.testing.v1 import AppTest
 
 from dashboard import charts, data
-from refresh import bls, house_prices, industries, sales_tax, washington
+from refresh import bls, house_prices, industries, washington
 
 
 class Downloads(unittest.TestCase):
@@ -17,16 +16,6 @@ class Downloads(unittest.TestCase):
         self.assertEqual(bls.parse(answer), {"A": {"2025-11": 1204.5, "2025-10": None}})
         with self.assertRaisesRegex(ValueError, "daily limit"):
             bls.parse({"status": "REQUEST_NOT_PROCESSED", "message": ["daily limit"]})
-
-    def test_sales_tax_reads_both_layouts(self):
-        names = {"fairfax county": "059", "fairfax city": "600"}
-        year = "Locality,Month,Year,Tax\nFairfax County,1,2010,10\nBland County,1,2010,5\nFairfax City,2,2010,\n"
-        self.assertEqual(sales_tax.parse(year, names), [("059", "2010-01", 10), ("600", "2010-02", None)])
-        month = ('\ufeffVIRGINIA DEPARTMENT OF TAXATION,\nSALES OF,MONTH-OCT 2026\n,\n059   FAIRFAX,"1,000.50"\n'
-                 '021   BLAND,"2.00"\nTotal,"$1,002.50"\n')
-        self.assertEqual(sales_tax.parse(month, names), [("059", "2026-10", 1000.5)])
-        with self.assertRaisesRegex(ValueError, "do not add up"):
-            sales_tax.parse(month.replace("$1,002.50", "$2,002.50"), names)
 
     def test_house_prices_use_one_version_filed_by_quarter(self):
         text = ("hpi_type,hpi_flavor,frequency,level,place_name,place_id,yr,period,index_nsa,index_sa,rstderr,note\n"
@@ -45,7 +34,7 @@ class Downloads(unittest.TestCase):
 
     def test_dc_figures_wait_for_the_other_counties(self):
         table = pd.DataFrame([("DC", "employed", "2026-10", 1.0), ("DC", "employed", "2026-11", 1.0), ("MD", "employed", "2026-10", 1.0),
-                              ("MD", "employed", "2026-11", None), ("VA", "sales_tax", "2026-12", 1.0)],
+                              ("MD", "employed", "2026-11", None), ("VA", "house_prices", "2026-12", 1.0)],
                              columns=["area", "measure", "month", "value"])
         self.assertEqual(list(washington.up_to_common_month(table)["month"]), ["2026-10", "2026-10", "2026-12"])
 
@@ -79,9 +68,8 @@ class SavedData(unittest.TestCase):
     def test_waits_until_every_level_has_a_new_month(self):
         old = {i: {"2020-01": 3.0} for i in washington.FIRST_LOOK.values()}
         new = {i: {"2099-01": 3.0} for i in old}
-        self.assertEqual(washington.waiting_for(self.tables, old, {"059": {"2020-01": 1}}), [*washington.FIRST_LOOK, "sales tax"])
-        self.assertEqual(washington.waiting_for(self.tables, new, {"059": {"2020-01": 1}}), ["sales tax"])
-        self.assertEqual(washington.waiting_for(self.tables, new, {"059": {"2099-01": 1}}), [])
+        self.assertEqual(washington.waiting_for(self.tables, old), [*washington.FIRST_LOOK])
+        self.assertEqual(washington.waiting_for(self.tables, new), [])
 
 
 class Industries(unittest.TestCase):
@@ -153,7 +141,7 @@ class App(unittest.TestCase):
 
     def every_filter(self, app, level):
         toggle = "Compare DC, MD and VA Rates" if level == "Metro area" else "Compare Rate With Metro Area"
-        for button in ["Time Range", "Compare", "Shade Counties By", "Show Counts As", toggle, "Show", "Show Industry As", "Industry Detail"]:
+        for button in ["Time Range", "Compare", "Shade Counties By", "Show Counts As", toggle, "Show Industry As", "Industry Detail"]:
             self.try_options(app, "button_group", button, DETAIL if button == "Industry Detail" else None)
         self.try_options(app, "selectbox", "Industry")
         for ranking in data.RANKINGS:
@@ -180,7 +168,7 @@ class App(unittest.TestCase):
 
     def test_every_part(self):
         app = self.run_app("DC, MD and VA")
-        for part, figures in (("District of Columbia", 7), ("Suburban Maryland", 7), ("Northern Virginia", 8)):
+        for part, figures in (("District of Columbia", 7), ("Suburban Maryland", 7), ("Northern Virginia", 7)):
             self.try_options(app, "button_group", "Part of the Metro Area", [part])
             self.assertEqual(len(app.metric), figures, part)
 
@@ -196,13 +184,6 @@ class App(unittest.TestCase):
         app = self.run_app("County")
         self.assertEqual(len(self.widget(app, "selectbox", "County or City").options), 23)
         self.try_options(app, "selectbox", "County or City")
-
-    def test_sales_tax_shows_only_where_it_is_published(self):
-        app = self.run_app("County")
-        for place, shown in (("Fairfax County, VA", True), ("Montgomery County, MD", False), ("Jefferson County, WV", False)):
-            self.widget(app, "selectbox", "County or City").set_value(place).run()
-            self.assertEqual("Local Sales Tax Collections" in self.titles(app), shown, place)
-        self.assertIn("Northern Virginia Sales Tax Collections", self.titles(self.run_app("Metro area")))
 
     def test_hours_and_house_prices_are_not_shown_for_counties(self):
         charts_shown = {"Average Weekly Hours", "House Price Index: Year over Year"}

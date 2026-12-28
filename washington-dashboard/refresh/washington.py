@@ -1,7 +1,7 @@
 """Refresh data/metro.parquet, part.parquet, county.parquet and industries.parquet. Run from this folder:  python -m refresh.washington
 
 Needs a free BLS key in the BLS_API_KEY environment variable. Add --when-complete to stop unless the metro and county
-figures and Virginia's sales tax all have a new month. GitHub does this every weekday, so the data is refreshed once a month.
+figures all have a new month. GitHub does this every weekday, so the data is refreshed once a month.
 """
 import json
 import sys
@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from refresh import bls, house_prices, industries, sales_tax
+from refresh import bls, house_prices, industries
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 REFRESHED = DATA / "refreshed.json"  # the date of the last refresh, shown on the page
@@ -56,11 +56,6 @@ DETAILED = {k: v for code, name in SECTORS.items() for k, v in SPLITS.get(code, 
 
 def localities():
     return pd.read_csv(DATA / "localities.csv", dtype=str)
-
-
-def virginia_fips():
-    """{name in the sales tax files: three-digit code}"""
-    return {p.name.removesuffix(", VA").lower(): p.fips[2:] for p in localities().itertuples() if p.fips.startswith("51")}
 
 
 def left_over(area):
@@ -120,17 +115,11 @@ def maryland(table):
     return pd.concat([labor, jobs]).assign(level="part", area=MARYLAND)
 
 
-def build(series, tax, prices):
+def build(series, prices):
     """{level: table}"""
     rows = [(level, area, measure, group, item, month, None if value is None else round(value * scale, 1))
             for level, area, measure, group, item, scale, i in bls_series() for month, value in series[i].items()]
     rows += left_over_rows(series)
-    names = {p.fips[2:]: p.name for p in localities().itertuples() if p.fips.startswith("51")}
-    rows += [("county", names[fips], "sales_tax", "Total", "Total", month, round(value, 2))
-             for fips, months in tax.items() for month, value in months.items()]
-    # A month where any place is missing would make the total too low, so it stays out.
-    complete = set.intersection(*(set(tax[fips]) for fips in names))
-    rows += [("part", VIRGINIA, "sales_tax", "Total", "Total", month, round(sum(tax[fips][month] for fips in names), 2)) for month in complete]
     for item, place in HOUSE_PRICES.items():
         for m, v in prices[place].items():
             if item != "United States":
@@ -180,23 +169,22 @@ def check_industries(table):
 
 
 LIMITS = {"unemployment_rate": (0, 40), "unemployed": (0, 1e6), "employed": (500, 6e6), "labor_force": (500, 6e6),
-          "sales_tax": (0, 5e8), "hours": (20, 50), "jobs": (0, 6e6), "house_prices": (50, 1500)}
+          "hours": (20, 50), "jobs": (0, 6e6), "house_prices": (50, 1500)}
 
 
 def check(tables):
     """Raise, leaving the old files in place, if a download looks wrong."""
     expected = {"metro": {METRO}, "part": set(PARTS), "county": set(localities()["name"])}
-    with_tax = {"part": {VIRGINIA}, "county": {n for n in expected["county"] if n.endswith(", VA")}}
     for level, table in tables.items():
         there = table.dropna(subset="value")
-        measures = set(LABOR_FORCE) | ({"sales_tax"} if level in with_tax else set()) | ({"hours", "jobs", "house_prices"} if level != "county" else set())
+        measures = set(LABOR_FORCE) | ({"hours", "jobs", "house_prices"} if level != "county" else set())
         if set(there["measure"]) != measures:
             raise ValueError(f"{level}: has {sorted(set(there['measure']))}, expected {sorted(measures)}")
         for measure, t in there.groupby("measure"):
             low, high = LIMITS[measure]
             if t["value"].min() < low or t["value"].max() > high:
                 raise ValueError(f"{level} {measure}: a value outside {low} to {high}")
-            if set(t["area"]) != (with_tax if measure == "sales_tax" else expected)[level]:
+            if set(t["area"]) != expected[level]:
                 raise ValueError(f"{level} {measure}: some areas are missing")
             newest = t.groupby(["area", "group", "item"])["month"].max()
             if newest.nunique() > 1:
@@ -228,16 +216,12 @@ def check(tables):
 FIRST_LOOK = {"metro": LAUS[METRO] + "03", "Maryland counties": "LAUCN240310000000003", "Virginia counties": "LAUCN510590000000003"}
 
 
-def waiting_for(saved, series, tax):
+def waiting_for(saved, series):
     """What has no newer month than the saved tables."""
-    def newest(measure):
-        t = saved["part"]
-        return f"{t[t['measure'] == measure].dropna(subset='value')['month'].max():%Y-%m}"
-    out = [name for name, i in FIRST_LOOK.items()
-           if max(m for m, v in series[i].items() if v is not None) <= newest("unemployment_rate")]
-    if max(m for months in tax.values() for m in months) <= newest("sales_tax"):
-        out.append("sales tax")
-    return out
+    t = saved["part"]
+    newest = f"{t[t['measure'] == 'unemployment_rate'].dropna(subset='value')['month'].max():%Y-%m}"
+    return [name for name, i in FIRST_LOOK.items()
+           if max(m for m, v in series[i].items() if v is not None) <= newest]
 
 
 def refresh_industries():
@@ -259,13 +243,11 @@ def main(when_complete=False):
     files = {level: DATA / f"{level}.parquet" for level in ("metro", "part", "county")}
     saved = {level: pd.read_parquet(f) for level, f in files.items()} if all(f.exists() for f in files.values()) else None
     if when_complete and saved:
-        waiting = waiting_for(saved, bls.fetch(FIRST_LOOK.values(), today.year - 1, today.year),
-                              sales_tax.fetch_all(today.year - 1, virginia_fips()))
+        waiting = waiting_for(saved, bls.fetch(FIRST_LOOK.values(), today.year - 1, today.year))
         if waiting:
             print("No refresh yet. Waiting for a new month of: " + ", ".join(waiting))
             return
-    tables = build(bls.fetch([row[-1] for row in bls_series()], FIRST_YEAR, today.year),
-                   sales_tax.fetch_all(FIRST_YEAR, virginia_fips()), house_prices.fetch_all(HOUSE_PRICES.values()))
+    tables = build(bls.fetch([row[-1] for row in bls_series()], FIRST_YEAR, today.year), house_prices.fetch_all(HOUSE_PRICES.values()))
     check(tables)
     if refresh_industries():
         REFRESHED.write_text(json.dumps({"refreshed": f"{today:%Y-%m-%d}"}) + "\n")

@@ -33,7 +33,7 @@ def _date_axis(index):
     pad = "15D"
     span = dict(range=[index[0] - pd.Timedelta(pad), index[-1] + pd.Timedelta(pad)])
     if len(index) <= 30:
-        return dict(**span, tickformat="%b<br>%Y", nticks=8)
+        return dict(**span, tickformat="%b<br>%Y", nticks=5)  # few enough to stay level on phones
     years = len(index) / 12
     return dict(**span, tickformat="%Y", dtick=f"M{12 * max(1, math.ceil(years / 8))}", tick0="2000-01-01")
 

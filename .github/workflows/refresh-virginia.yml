@@ -7,9 +7,6 @@ on:
     - cron: "47 11 * * 1-5"
       timezone: "America/New_York"
   workflow_dispatch:
-  push:
-    branches: [virginia]
-    paths: [.github/workflows/refresh-virginia.yml]
 
 permissions:
   contents: write

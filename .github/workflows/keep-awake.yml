@@ -1,0 +1,29 @@
+name: Keep dashboards awake
+
+on:
+  schedule:
+    # Streamlit puts an app to sleep after 12 hours without visitors. A visit every 4 hours leaves
+    # room for a run that GitHub starts late or skips.
+    - cron: "43 */4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keep-awake
+  cancel-in-progress: false
+
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install playwright==1.66.1
+      - run: playwright install --with-deps --only-shell chromium
+      - name: Visit each dashboard
+        run: python .github/scripts/visit_dashboards.py

@@ -2,9 +2,9 @@ name: Keep dashboards awake
 
 on:
   schedule:
-    # Streamlit puts an app to sleep after 12 hours without visitors. A visit every 4 hours leaves
-    # room for a run that GitHub starts late or skips.
-    - cron: "43 */4 * * *"
+    # Streamlit puts an app to sleep after 12 hours without visitors. GitHub skips many scheduled
+    # runs (every 4 hours, only one of the first four ran), so this asks for one every hour.
+    - cron: "23 * * * *"
   workflow_dispatch:
 
 permissions:

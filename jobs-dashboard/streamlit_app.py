@@ -22,7 +22,7 @@ with import_lock():
         for name in [m for m in list(sys.modules) if m.split(".")[0] == "dashboard"]:
             del sys.modules[name]
     from dashboard import charts, data
-    from dashboard.theme import BRAND, ON_BRAND, SERIES, TEXT, TEXT_2, TITLE_FONT, TITLE_FONT_CSS
+    from dashboard.theme import BRAND, KOFI, ON_BRAND, SERIES, TEXT, TEXT_2, TITLE_FONT, TITLE_FONT_CSS
 
 st.set_page_config(page_title="Labor Market Tracker", page_icon=":material/bar_chart:", layout="wide",
                    initial_sidebar_state=320)  # menu width in pixels, so the title fits on one line
@@ -150,6 +150,8 @@ with st.sidebar:
     else:
         end = latest
         start = latest - pd.DateOffset(months=RANGES[chosen] - 1) if RANGES[chosen] else FIRST
+    with st.container(key="tip"):
+        st.link_button("Tip on Ko-fi", KOFI, icon=":material/local_cafe:", type="primary")
 
 area = data.Area(table, area_name, adjusted)
 
@@ -195,6 +197,7 @@ st.html(f"<style>{BOX}{{height:32px!important;min-height:32px!important;border-r
         f"{OPTIONS}{{border-radius:5px!important;min-width:264px!important}} {OPTIONS} [data-item-hl]{{border-radius:5px!important}} "
         f"{OPTIONS} [aria-selected=true] [data-item-hl]{{background:{BRAND}!important}} "
         f"{OPTIONS} [aria-selected=true] [data-item-hl],{OPTIONS} [aria-selected=true] [data-item-hl] *{{color:{ON_BRAND}!important}}</style>")
+st.html("<style>.st-key-tip{margin-top:1rem} .st-key-tip [data-testid=stLinkButton] a{border-radius:5px;width:168px}</style>")
 # The title sits above the filters. Where the left menu is closed, as on phones, the page shows it instead.
 title = (f'<div style="white-space:nowrap">'
          f'<h1 style="margin:0;padding:0;font-size:1.5rem;font-weight:700;letter-spacing:-.02em;line-height:1.2;color:{TEXT};font-family:{TITLE_FONT}">Labor Market Tracker</h1>'

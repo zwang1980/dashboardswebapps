@@ -42,6 +42,7 @@ def apply():
             f"{OPTIONS}{{border-radius:5px!important;min-width:264px!important}} {OPTIONS} [data-item-hl]{{border-radius:5px!important}} "
             f"{OPTIONS} [aria-selected=true] [data-item-hl]{{background:{BRAND}!important}} "
             f"{OPTIONS} [aria-selected=true] [data-item-hl],{OPTIONS} [aria-selected=true] [data-item-hl] *{{color:{ON_BRAND}!important}}</style>")
+    st.html("<style>.st-key-tip{margin-top:1rem} .st-key-tip [data-testid=stLinkButton] a{border-radius:5px;width:168px}</style>")
     st.html("<style>.st-key-key_figures [data-testid=stMetricValue]{font-size:1.75rem}</style>")
     # The title sits above the filters. Where the left menu is closed, as on phones, the page shows it instead.
     st.html("<style>.stMainBlockContainer :is([data-testid=stLayoutWrapper]:has(>.st-key-page_title),.st-key-page_title){display:none} "

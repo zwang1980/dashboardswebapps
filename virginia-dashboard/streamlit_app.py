@@ -21,7 +21,7 @@ with import_lock():
         for name in [m for m in list(sys.modules) if m.split(".")[0] == "dashboard"]:
             del sys.modules[name]
     from dashboard import charts, data, style
-    from dashboard.theme import SERIES
+    from dashboard.theme import KOFI, SERIES
 
 st.set_page_config(page_title="Virginia Labor Market Tracker", page_icon=":material/bar_chart:", layout="wide",
                    initial_sidebar_state=320)  # menu width in pixels, so the title fits on one line
@@ -182,6 +182,8 @@ with st.sidebar:
     else:
         end = latest
         start = latest - pd.DateOffset(months=RANGES[chosen] - 1) if RANGES[chosen] else FIRST
+    with st.container(key="tip"):
+        st.link_button("Tip on Ko-fi", KOFI, icon=":material/local_cafe:", type="primary")
 
 area = data.Area(table, area_name, adjusted)
 kind = "Seasonally adjusted" if adjusted else "Not seasonally adjusted"

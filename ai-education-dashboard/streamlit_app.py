@@ -22,7 +22,7 @@ with import_lock():
             del sys.modules[name]
     from dashboard import charts, data, style
     from dashboard.data import US, school_year
-    from dashboard.theme import NO_FIGURE, SERIES
+    from dashboard.theme import KOFI, NO_FIGURE, SERIES
 
 st.set_page_config(page_title="AI and Education Tracker", page_icon=":material/school:", layout="wide",
                    initial_sidebar_state=374)  # menu width in pixels, so the title fits on one line
@@ -114,7 +114,10 @@ title = style.title("AI and Education Tracker", "Degrees, schools and students i
 menu_title.html(title)
 with st.container(key="page_title"):
     st.html(title)
-st.caption(f":material/calendar_month: {data.refresh_note()}")
+with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center", key="top_line"):
+    st.caption(f":material/calendar_month: {data.refresh_note()}", width="content")
+    if KOFI:
+        st.link_button("Tip on Ko-fi", KOFI, icon=":material/local_cafe:", type="primary")
 
 
 # ---------- Key figures ----------

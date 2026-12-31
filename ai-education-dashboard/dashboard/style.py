@@ -42,6 +42,7 @@ def apply():
             f"{OPTIONS}{{border-radius:5px!important;min-width:264px!important}} {OPTIONS} [data-item-hl]{{border-radius:5px!important}} "
             f"{OPTIONS} [aria-selected=true] [data-item-hl]{{background:{BRAND}!important}} "
             f"{OPTIONS} [aria-selected=true] [data-item-hl],{OPTIONS} [aria-selected=true] [data-item-hl] *{{color:{ON_BRAND}!important}}</style>")
+    st.html("<style>.st-key-top_line [data-testid=stLinkButton] a{border-radius:5px}</style>")
     st.html("<style>.st-key-key_figures [data-testid=stMetricValue]{font-size:1.75rem}</style>")
     # The map is wide and low, so on phones it would sit in the middle of a tall empty box
     st.html("<style>@media(max-width:640px){.st-key-map{margin:-105px 0;position:relative;z-index:0} "

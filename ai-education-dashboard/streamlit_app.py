@@ -106,6 +106,8 @@ with st.sidebar:
     area = US if level == US else st.selectbox("State", names, index=names.index("Virginia"), key="state")
     field = buttons("Field of Study", data.FIELDS, data.FIELDS[0])
     chosen = buttons("Time Range", list(RANGES), "Last 10 years")
+    with st.container(key="tip"):
+        st.link_button("Tip on Ko-fi", KOFI, icon=":material/local_cafe:", type="primary")
 start = end - RANGES[chosen] + 1 if RANGES[chosen] else data.FIRST_YEAR
 code = {name: c for c, name in data.STATES.items()}.get(area)
 place = "the United States" if area == US else area
@@ -114,10 +116,7 @@ title = style.title("AI and Education Tracker", "Degrees, schools and students i
 menu_title.html(title)
 with st.container(key="page_title"):
     st.html(title)
-with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center", key="top_line"):
-    st.caption(f":material/calendar_month: {data.refresh_note()}", width="content")
-    if KOFI:
-        st.link_button("Tip on Ko-fi", KOFI, icon=":material/local_cafe:", type="primary")
+st.caption(f":material/calendar_month: {data.refresh_note()}")
 
 
 # ---------- Key figures ----------

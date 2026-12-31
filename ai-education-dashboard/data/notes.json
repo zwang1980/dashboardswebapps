@@ -1,0 +1,373 @@
+{
+ "about": "Figures copied by hand for ai-education.html. tools/build_ai_education_data.py merges them with the degree counts.",
+ "guidance": {
+  "source": "https://www.ecs.org/wp-content/uploads/State-Artificial-Intelligence-AI-Guidelines_April-2026.pdf",
+  "as_of": "April 2026",
+  "states": {
+   "AL": [
+    "AI Policy Template for Local Education Agencies",
+    "https://docs.google.com/document/u/0/d/1wvyEfkAxHrGZbYXazcKjfkmbldm1nl9i/mobilebasic?pli=1"
+   ],
+   "AK": [
+    "Artificial Intelligence for K-12: Recommendations and Considerations for Districts",
+    "https://education.alaska.gov/State_Board/october-2025/9.1_Alaska%20K12%20AI%20Framework_final_v2.pdf"
+   ],
+   "AZ": [
+    "Generative Artificial Intelligence in K-12 Education",
+    "https://in.nau.edu/college-education/wp-content/uploads/sites/359/2025/05/AZ-GenAI-Guidance-v25.0155.pdf"
+   ],
+   "CA": [
+    "Learning With AI, Learning About AI",
+    "https://www.cde.ca.gov/ci/pl/aiincalifornia.asp"
+   ],
+   "CO": [
+    "Roadmap for AI in K-12 Education",
+    "https://www.coloradoedinitiative.org/wp-content/uploads/2024/08/Colorado-Roadmap-for-AI-in-K-12-Education_August-2024.pdf"
+   ],
+   "CT": [
+    "Guidance on Artificial Intelligence",
+    "https://portal.ct.gov/das/ctedtech/commission-for-educational-technology/initiatives/artificial-intelligence?language=en_US"
+   ],
+   "DE": [
+    "Generative AI in the Classroom",
+    "https://education.delaware.gov/wp-content/uploads/2024/07/delaware_generative_ai_guidance.pdf"
+   ],
+   "GA": [
+    "Leveraging AI in the K-12 Setting",
+    "https://lor2.gadoe.org/gadoe/file/b172b8fe-0ac8-46a7-bfdb-282df86b52ed/1/Leveraging%20AI%20in%20the%20K-12%20Setting.pdf"
+   ],
+   "HI": [
+    "AI Guidance for Employees",
+    "https://docs.google.com/presentation/d/1LQCtWDPMaLfzGpXD1mYKQDJr2LdAZLamJHsd4xe4zbw/preview?slide=id.g2d184e3a252_0_43"
+   ],
+   "IN": [
+    "Artificial Intelligence Guidance",
+    "https://drive.google.com/file/d/155XYqyFR_YnHE6veanG7ZpM1NBPB2N44/view"
+   ],
+   "KY": [
+    "Artificial Intelligence Guidance Brief",
+    "https://www.education.ky.gov/districts/tech/Documents/AI%20Guidance%20Brief.pdf"
+   ],
+   "LA": [
+    "Guidance for K-12 Schools",
+    "https://go.boarddocs.com/la/bese/Board.nsf/files/D7VMGZ588557/%24file/SIT%20AI%20Guidance%20Aug2024.pdf"
+   ],
+   "ME": [
+    "Maine: The AI Roadmap",
+    "https://view.genially.com/6717d13429a41768c92aa057"
+   ],
+   "MA": [
+    "Massachusetts Guidance for Artificial Intelligence in K-12 Education",
+    "https://www.doe.mass.edu/edtech/ai/ai-guidance.pdf"
+   ],
+   "MI": [
+    "Planning Guide for AI: A Framework for School Districts",
+    "https://michiganvirtual.org/resources/guides/ai-guide/#elementor-toc__heading-anchor-0"
+   ],
+   "MN": [
+    "Artificial Intelligence in Education",
+    "https://education.mn.gov/MDE/dse/tech/AI/AIEd/"
+   ],
+   "MS": [
+    "Artificial Intelligence: Guidance for K-12 Classrooms",
+    "https://www.mdek12.org/sites/default/files/Offices/MDE/OTSS/DL/ai_guidance_final.pdf"
+   ],
+   "MO": [
+    "Artificial Intelligence Guidance for Local Education Agencies 1.0",
+    "https://dese.mo.gov/media/pdf/artificial-intelligence-guidance-local-education-agencies"
+   ],
+   "MT": [
+    "Montana Artificial Intelligence in K12 Education Guidelines",
+    "https://opi.mt.gov/Portals/182/Page%20Files/Homepage/Docs/Montana%20Artificial%20Intelligence%20in%20K12%20Education%20Guidelines.pdf?ver=2025-10-14-134920-167"
+   ],
+   "NV": [
+    "Nevada’s STELLAR Pathway to AI Teaching and Learning: Ethics, Principles, and Guidance",
+    "https://webapp-strapi-paas-prod-nde-001.azurewebsites.net/uploads/nevadas_stellar_pathway_to_ai_teaching_and_learning_bfaf0ec049.pdf"
+   ],
+   "NJ": [
+    "AI Resource Page",
+    "https://www.nj.gov/education/innovation/ai/"
+   ],
+   "NM": [
+    "AI Guidance for K-12 Education 1.0",
+    "https://web.ped.nm.gov/wp-content/uploads/2025/05/NM-AI-Guidance-Signed-4-29-2025.pdf"
+   ],
+   "NC": [
+    "North Carolina Generative AI Implementation Recommendations and Considerations for PK-13 Public Schools",
+    "https://docs.google.com/document/d/1U-AwwwBg7glJ4ZDlcKVzARuFRPWwUWzqRN2rOgT9zlA/edit?tab=t.0"
+   ],
+   "ND": [
+    "North Dakota K-12 AI Guidance Framework",
+    "https://www.nd.gov/dpi/policyguidelines/north-dakota-k-12-ai-guidance-framework"
+   ],
+   "OH": [
+    "AI Toolkit",
+    "https://innovateohio.gov/aitoolkit/ai-toolkit"
+   ],
+   "OK": [
+    "Guidance and Considerations for Using Artificial Intelligence in Oklahoma K-12 Schools",
+    "https://oklahoma.gov/content/dam/ok/en/osde/documents/services/standards-learning/educational-technology/Guidance-and-Considerations-for-Artificial-Intelligence-in-Oklahoma-Schools.pdf"
+   ],
+   "OR": [
+    "Generative AI in K-12 Classrooms",
+    "https://www.oregon.gov/ode/educator-resources/teachingcontent/Documents/ODE_Generative_Artificial_Intelligence_(AI)_in_K-12_Classrooms_2023.pdf"
+   ],
+   "RI": [
+    "Artificial Intelligence (AI) Guidance for Local Education Agencies (LEAs",
+    "https://ride.ri.gov/sites/g/files/xkgbur806/files/2025-12/RIDE%20AI%20Guidance%208.15.25.pdf"
+   ],
+   "UT": [
+    "Artificial Intelligence Framework for Utah P-12 Education",
+    "https://schools.utah.gov/informationtechnology/artificialintelligence/AI_Framework_V2.pdf"
+   ],
+   "VT": [
+    "Vermont AI Guidance for Education 1.0",
+    "https://education.vermont.gov/sites/aoe/files/documents/edu-aoe-ai-guidance-for-education.pdf"
+   ],
+   "VA": [
+    "Guidelines for AI Integration throughout Education",
+    "https://www.education.virginia.gov/media/governorvirginiagov/secretary-of-education/pdf/AI-Education-Guidelines.pdf"
+   ],
+   "WA": [
+    "Human-Centered Artificial Intelligence in Schools",
+    "https://ospi.k12.wa.us/sites/default/files/2024-08/comprehensive-ai-guidance.pdf"
+   ],
+   "WV": [
+    "Guidance, Considerations, & Intentions for the Use of Artificial Intelligence in West Virginia Schools",
+    "https://wvde.us/wp-content/uploads/2025/03/WVDE-AI-Guidance-1.2-March-2025.pdf"
+   ],
+   "WI": [
+    "Empowering Lifelong Learning: AI Guidance for Enhancing K-12 and Library Education",
+    "https://dpi.wi.gov/sites/default/files/imce/imt/doc/AI_Guidance_for_Enhancing_K-12_and_Library_Education.pdf"
+   ],
+   "WY": [
+    "Guidance for Wyoming School Districts on Developing Artificial Intelligence Use Policy",
+    "https://edu.wyoming.gov/wp-content/uploads/2024/06/Guidance-for-AI-Policy-Development.pdf"
+   ]
+  },
+  "task_force": [
+   "AL",
+   "AZ",
+   "AR",
+   "CA",
+   "CO",
+   "CT",
+   "DE",
+   "DC",
+   "GA",
+   "ID",
+   "IL",
+   "IN",
+   "KS",
+   "KY",
+   "LA",
+   "ME",
+   "MD",
+   "MA",
+   "MS",
+   "NJ",
+   "NM",
+   "NC",
+   "OH",
+   "OK",
+   "OR",
+   "RI",
+   "SD",
+   "TN",
+   "TX",
+   "UT",
+   "VT",
+   "WA",
+   "WV",
+   "WI"
+  ]
+ },
+ "courses": {
+  "source": "https://code.org/en-US/state-of-digital-fluency",
+  "as_of": "2026-12-16",
+  "access": {
+   "AK": 35,
+   "AL": 94,
+   "AR": 100,
+   "AZ": 47,
+   "CA": 65,
+   "CO": 69,
+   "CT": 87,
+   "DC": 60,
+   "DE": 67,
+   "FL": 43,
+   "GA": 83,
+   "HI": 74,
+   "IA": 93,
+   "ID": 52,
+   "IL": 71,
+   "IN": 93,
+   "KS": 47,
+   "KY": 75,
+   "LA": 55,
+   "MA": 83,
+   "MD": 100,
+   "ME": 62,
+   "MI": 62,
+   "MN": 36,
+   "MO": 62,
+   "MS": 90,
+   "MT": 23,
+   "NC": 88,
+   "ND": 83,
+   "NE": 70,
+   "NH": 90,
+   "NJ": 88,
+   "NM": 48,
+   "NV": 99,
+   "NY": 51,
+   "OH": 74,
+   "OK": 72,
+   "OR": 58,
+   "PA": 86,
+   "RI": 79,
+   "SC": 100,
+   "SD": 48,
+   "TN": 90,
+   "TX": 48,
+   "UT": 81,
+   "VA": 69,
+   "VT": 64,
+   "WA": 52,
+   "WI": 59,
+   "WV": 82,
+   "WY": 69
+  },
+  "participation": {
+   "AL": 7.6,
+   "AR": 25.9,
+   "AZ": 0.7,
+   "CT": 7.0,
+   "FL": 1.9,
+   "GA": 7.6,
+   "HI": 5.0,
+   "IA": 4.6,
+   "ID": 1.5,
+   "IL": 6.3,
+   "IN": 8.0,
+   "KS": 3.7,
+   "KY": 6.7,
+   "LA": 4.4,
+   "MA": 8.5,
+   "MD": 17.2,
+   "MN": 4.4,
+   "MO": 2.9,
+   "MS": 9.6,
+   "NC": 5.6,
+   "ND": 15.8,
+   "NE": 8.9,
+   "NJ": 9.3,
+   "NM": 3.1,
+   "NV": 9.5,
+   "NY": 6.1,
+   "OH": 5.1,
+   "OR": 6.2,
+   "PA": 6.7,
+   "RI": 11.5,
+   "SC": 27.5,
+   "TN": 20.4,
+   "TX": 5.0,
+   "UT": 13.2,
+   "VA": 4.5,
+   "VT": 3.4,
+   "WA": 5.3,
+   "WI": 4.4,
+   "WV": 2.5,
+   "WY": 6.0
+  },
+  "us_access": 65,
+  "us_participation": 7.0
+ },
+ "surveys": {
+  "homework": {
+   "source": "https://www.rand.org/pubs/research_reports/RRA4742-1.html",
+   "rows": [
+    [
+     "May 2025",
+     48
+    ],
+    [
+     "December 2025",
+     62
+    ]
+   ]
+  },
+  "thinking": {
+   "source": "https://www.rand.org/news/press/2026/03/student-use-of-ai-for-homework-rises-as-concerns-grow.html",
+   "rows": [
+    [
+     "February 2025",
+     54
+    ],
+    [
+     "December 2025",
+     67
+    ]
+   ]
+  },
+  "teens": {
+   "source": "https://www.pewresearch.org/internet/2026/02/24/how-teens-use-and-view-ai/",
+   "rows": [
+    [
+     "All or most of it",
+     10
+    ],
+    [
+     "Some of it",
+     21
+    ],
+    [
+     "A little of it",
+     23
+    ],
+    [
+     "None of it",
+     45
+    ]
+   ]
+  },
+  "schools": {
+   "source": "https://nces.ed.gov/surveys/spp/docs/release/Technology.xlsx",
+   "rows": [
+    [
+     "Any teachers use AI",
+     73
+    ],
+    [
+     "Some staff were trained on AI",
+     67
+    ],
+    [
+     "Written policy on student use of AI",
+     31
+    ],
+    [
+     "AI-based tutoring available",
+     12
+    ]
+   ]
+  },
+  "policy": {
+   "source": "https://nces.ed.gov/surveys/spp/docs/release/Technology.xlsx",
+   "rows": [
+    [
+     "Elementary",
+     27
+    ],
+    [
+     "Middle or combined",
+     29
+    ],
+    [
+     "High",
+     43
+    ]
+   ]
+  }
+ }
+}

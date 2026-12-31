@@ -21,6 +21,7 @@ with import_lock():
         for name in [m for m in list(sys.modules) if m.split(".")[0] == "dashboard"]:
             del sys.modules[name]
     from dashboard import charts, data, style
+    from dashboard.theme import KOFI
 
 st.set_page_config(page_title="AI and Jobs Tracker", page_icon=":material/bar_chart:", layout="wide",
                    initial_sidebar_state=320)  # menu width in pixels, so the title fits on one line
@@ -128,6 +129,8 @@ with st.sidebar:
         chosen = st.selectbox({"State": "State", "MSA": "Metro Area"}[level], options, index=options.index(first) if first in options else 0,
                               key=f"area {level}")
         area = names.index[options.index(chosen)]
+    with st.container(key="tip"):
+        st.link_button("Tip on Ko-fi", KOFI, icon=":material/local_cafe:", type="primary")
 area_name = areas.loc[area, "name"]
 in_area = "the United States" if level == "US" else area_name  # for use in a sentence
 here, national = jobs[jobs["area"] == area], jobs[jobs["area"] == "US"]
@@ -175,7 +178,7 @@ with st.container(key="key_figures"):
 covered = areas.loc[area, "rated"] / areas.loc[area, "total"] * 100
 if covered < 99.5:
     st.caption(f"BLS publishes and rates {covered:.0f}% of the jobs here by occupation, and shares are of those jobs."
-               + (" Read this area's figures with care." if covered < 85 else ""))
+               + (" Read this area's figures with care." if covered < data.WELL_COVERED * 100 else ""))
 
 
 # ---------- Exposure levels ----------
@@ -243,12 +246,18 @@ with chart.container(border=True):
     if where:
         table = table[in_states.map(lambda names: where in names)]
     column, text = ("jobs", people) if ranking == "Most jobs" else ("share", percent)
+    covered_well = table["rated"] / table["total"] >= data.WELL_COVERED
+    ranked, left_out = table, 0
+    if column == "share" and covered_well.any():  # a few hidden occupations could put a small metro area at the top
+        ranked, left_out = table[covered_well], int((~covered_well).sum())
+    ranked = ranked.sort_values(column, ascending=ranking == "Lowest share", kind="stable")
     table = table.sort_values(column, ascending=ranking == "Lowest share", kind="stable")
     st.subheader(f"{title_case(ranking)}: {title_case(group)} AI Exposure", anchor=False)
     st.caption(f"{'Number' if column == 'jobs' else 'Share'} of jobs with {group.lower()} AI exposure, {period}. "
                f"{len(table)} metro area{'s' if len(table) != 1 else ''}"
-               + (" nationwide." if not where else f" with a part in {chosen}."))
-    show(charts.ranking_bars(table.set_index("name")[column].head(10), text), "metros",
+               + (" nationwide." if not where else f" with a part in {chosen}.")
+               + (f" The ranking leaves out {left_out} where BLS publishes less than {data.WELL_COVERED:.0%} of jobs by occupation." if left_out else ""))
+    show(charts.ranking_bars(ranked.set_index("name")[column].head(10), text), "metros",
          table.set_index("name")[["share", "jobs"]].set_axis(["Share (%)", "Jobs"], axis=1).rename_axis("Metro area"),
          {"Share (%)": "%.1f%%", "Jobs": "localized"})
 
@@ -289,7 +298,8 @@ with chart:
         growth, everyone = data.outlook(rated)
         st.caption(f"Projected change in US jobs from {years[0]} to {years[1]}. The dashed line is all occupations, {signed_percent(everyone)}. "
                    "These figures are national and don't change with the area you choose.")
-        show(charts.level_bars(growth, signed_percent, axis="%", reference=("All occupations", everyone)), "outlook",
+        show(charts.level_bars(growth, signed_percent, axis="%", reference=("All occupations", everyone),
+                               inside=growth.min() > growth.max() * 0.25), "outlook",
              pd.concat([growth, pd.Series({"All occupations": everyone})]).to_frame("Growth (%)").rename_axis("AI exposure"),
              {"Growth (%)": "%.1f%%"})
     with st.container(border=True):
@@ -329,7 +339,7 @@ with chart.container(border=True):
 st.caption(
     "Sources: US Bureau of Labor Statistics (BLS), [AI exposure categories](https://www.bls.gov/emp/publications/ai-exposure-categories.htm) and "
     f"{span} employment projections, and [Occupational Employment and Wage Statistics](https://www.bls.gov/oes/), {period}. BLS combined five "
-    "outside studies into the four exposure levels. Three estimate what AI could do, as of mid-2023, and two measure how people use Claude and "
+    "outside studies into the four exposure levels, which its files call \"SI exposure\". Three estimate what AI could do, as of mid-2023, and two measure how people use Claude and "
     "Microsoft Copilot. The levels compare occupations with each other. An area's figures reflect its mix of occupations, because BLS doesn't "
     "rate how AI is used in each area. Jobs and pay leave out self-employed people, but the outlook includes them. BLS hides some occupations in "
     "smaller areas to protect employers' privacy, and those jobs are left out. This dashboard is not affiliated with BLS.")

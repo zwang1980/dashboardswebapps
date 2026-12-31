@@ -109,7 +109,7 @@ class Figures(unittest.TestCase):
         shapes = data.load_map()
         self.assertEqual(len(shapes), 51)
         fig = charts.state_map(shapes, pd.Series(0, index=list(shapes)), dict.fromkeys(shapes, ""), "VA")
-        self.assertEqual(len(fig.data), 52)  # and the outline
+        self.assertEqual(len(fig.data), 53)  # and the two lines of the outline
 
 
 class App(unittest.TestCase):

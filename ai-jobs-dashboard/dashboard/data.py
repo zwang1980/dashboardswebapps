@@ -7,6 +7,7 @@ import pandas as pd
 DATA = Path(__file__).resolve().parent.parent / "data"
 LEVELS = ["Low", "Moderate", "High", "Very high"]  # numbered 0 to 3 in the data
 GROUPS = {"Very high": [3], "High or very high": [2, 3]}
+WELL_COVERED = 0.85  # share of an area's jobs that BLS publishes by occupation
 FILES = ["areas.parquet", "jobs.parquet", "occupations.parquet", "about.json"]
 
 

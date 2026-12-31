@@ -14,3 +14,4 @@ TITLE_FONT = "'Dashboard Title', 'Source Sans', sans-serif"
 TITLE_FONT_FILE = Path(__file__).parent / "fonts" / "montserrat-bold.woff2"
 TITLE_FONT_CSS = ("@font-face{font-family:'Dashboard Title';font-weight:700;src:url(data:font/woff2;base64,"
                   + b64encode(TITLE_FONT_FILE.read_bytes()).decode() + ") format('woff2')}")
+KOFI = "https://ko-fi.com/ayrhills"  # where the tip button goes

@@ -52,7 +52,7 @@ def level_bars(values, label, axis="", prefix="", reference=None, inside=False, 
 def ranking_bars(values, label):
     """`values` comes sorted, biggest first. Losses go to the left of the zero line."""
     fig = _figure(48 * len(values) + 20, bargap=0.35)
-    names = ["<br>".join(textwrap.wrap(n if len(n) <= 58 else n[:56].rstrip() + "…", 22)) for n in values.index]
+    names = ["<br>".join(textwrap.wrap(n, 22, max_lines=3, placeholder="…")) for n in values.index]
     text = [label(v) for v in values]
     fig.add_bar(y=names, x=values, orientation="h", marker=dict(color=SERIES[0], cornerradius=4, line_width=0),
                 text=text, textposition="outside", textfont=dict(color=TEXT, size=14), cliponaxis=False,
@@ -89,7 +89,8 @@ def state_map(shapes, groups, hover, outlined=None, height=460):
         add(rings, fill="toself", fillcolor=colors[groups[code]], line=dict(color=PAGE, width=0.8), hoveron="fills",
             text=hover[code], hoverinfo="text")
     if outlined in outlines:
-        add(outlines[outlined], line=dict(color=TEXT, width=2), hoverinfo="skip")
+        for color, width in ((PAGE, 6), (TEXT, 2)):  # the white edge keeps the line visible on the darkest shade
+            add(outlines[outlined], line=dict(color=color, width=width), hoverinfo="skip")
     fig.add_annotation(x=918, y=319, text="DC", showarrow=False, xanchor="left", font=dict(color=TEXT, size=13))
     fig.update_xaxes(visible=False, range=[0, 975])
     fig.update_yaxes(visible=False, range=[610, 0], scaleanchor="x")

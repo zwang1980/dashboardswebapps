@@ -51,6 +51,7 @@ def apply():
             ".stApp:has([data-testid=stSidebar][data-collapsed=true]) .stMainBlockContainer "
             ":is([data-testid=stLayoutWrapper]:has(>.st-key-page_title),.st-key-page_title){display:flex} "
             "@media(max-width:640px){.stMainBlockContainer :is([data-testid=stLayoutWrapper]:has(>.st-key-page_title),.st-key-page_title){display:flex}}</style>")
+    st.html("<style>.st-key-tip{margin-top:1rem} .st-key-tip [data-testid=stLinkButton] a{border-radius:5px;width:168px}</style>")
 
 
 def key_figure_columns(count):
